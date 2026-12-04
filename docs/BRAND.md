@@ -25,9 +25,20 @@ Dark mode: background `#0B0F24`, cards `#141A38`, the same indigo and mint accen
 
 ## Typography
 
-- UI: **Inter** (400/500/600/700)
+- Headings, page titles and brand name: **Merriweather** (serif, 700/900)
+- Body text, labels, forms and tables: **Inter** (400/500/600)
 - Numbers and amounts: Inter with tabular figures (`font-variant-numeric: tabular-nums`)
 - Code and IDs: **JetBrains Mono**
+
+| Style | Font | Size / line height | Weight |
+|---|---|---|---|
+| display | Merriweather | 40 / 52 | 900 |
+| h1 | Merriweather | 28 / 38 | 700 |
+| h2 | Merriweather | 20 / 30 | 700 |
+| h3 | Merriweather | 16 / 24 | 700 |
+| body | Inter | 14 / 20 | 400 |
+| label | Inter | 13 / 18 | 500 |
+| amount-xl | Inter (tabular) | 32 / 40 | 600 |
 
 ## Principles
 
