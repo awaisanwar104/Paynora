@@ -1,0 +1,8 @@
+# Netlify builds the Next.js app and applies the SQL in netlify/database/migrations
+# to Netlify Database before each deploy is published.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"

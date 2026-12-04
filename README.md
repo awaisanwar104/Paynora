@@ -78,3 +78,14 @@ src/app/(app)/              the signed-in app (dashboard, accounts, journal, rep
 tests/                      Vitest unit and database tests
 e2e/smoke.cjs               Playwright end-to-end walkthrough
 ```
+
+## Deploying to Netlify
+
+The site deploys to Netlify with **Netlify Database** (managed Postgres).
+
+- The `@netlify/database` package tells Netlify to provision the database.
+- Prisma reads `NETLIFY_DB_URL` when `DATABASE_URL` is not set.
+- Netlify applies `netlify/database/migrations` before each deploy goes live, and each deploy preview gets its own database branch.
+- That folder must mirror `prisma/migrations`, and a test enforces it. After `npm run db:migrate`, copy the new migration folder across:
+  `cp -r prisma/migrations/<name> netlify/database/migrations/`.
+- Never edit a migration once it has been deployed. Add a new one instead.

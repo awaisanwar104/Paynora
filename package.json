@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
@@ -12,9 +12,11 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "node e2e/smoke.cjs"
+    "test:e2e": "node e2e/smoke.cjs",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@netlify/database": "^2.0.4",
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
     "next": "15.5.29",
