@@ -28,7 +28,7 @@ Brand and design system: see [`BRAND.md`](BRAND.md).
 
 ---
 
-## Part 1: Foundation and core ledger
+## Part 1: Foundation and core ledger (built, see README for status)
 
 The base everything else stands on.
 
