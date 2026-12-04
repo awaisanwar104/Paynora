@@ -1,25 +1,42 @@
+import Link from "next/link";
 import { Logo } from "@/components/logo";
+import { BalanceDemo } from "@/components/landing/balance-demo";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-screen grid lg:grid-cols-2">
-      <section className="flex flex-col justify-center px-6 py-12 sm:px-12">
-        <div className="mx-auto w-full max-w-[400px]">
-          <Logo className="mb-10" />
-          {children}
+    <main className="grid min-h-screen lg:grid-cols-[1fr_1.05fr]">
+      <section className="flex flex-col px-6 py-8 sm:px-12">
+        <div className="flex items-center justify-between">
+          <Link href="/" aria-label="Paynora home"><Logo /></Link>
+          <Link href="/" className="pn-btn pn-btn-ghost pn-btn-sm">← Back to home</Link>
         </div>
+        <div className="mx-auto my-auto w-full max-w-[400px] py-12">{children}</div>
+        <p className="text-center text-[12px] text-muted">Protected by bcrypt password hashing and secure sessions.</p>
       </section>
-      <aside className="hidden lg:flex flex-col justify-end bg-midnight p-12 text-on-midnight relative overflow-hidden">
-        <svg className="absolute right-0 top-16" width="420" height="320" viewBox="0 0 420 320" aria-hidden="true">
-          {[24, 40, 64, 88, 120, 160, 208].map((h, i) => (
-            <rect key={i} x={40 + i * 52} y={280 - h} width="28" height={h} rx="14" fill="#14C8A0" opacity={0.35 + i * 0.1} />
-          ))}
-        </svg>
-        <h2 className="text-[40px] leading-[52px] font-black max-w-md">Books that balance. Every time.</h2>
-        <p className="mt-4 max-w-md text-on-midnight-muted">
-          Double-entry accounting with a ledger that can&apos;t go out of balance, a full audit trail, and undo for
-          every correction.
-        </p>
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#0E1330] p-12 text-white lg:flex">
+        <div className="pn-grid-bg pointer-events-none absolute inset-0" aria-hidden="true" />
+        <div
+          className="pointer-events-none absolute -right-40 -top-40 h-[620px] w-[620px] rounded-full opacity-60 blur-3xl"
+          style={{ background: "radial-gradient(closest-side, rgba(59,63,216,0.6), transparent)" }}
+          aria-hidden="true"
+        />
+        <div className="relative">
+          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-[#14C8A0]">Paynora</p>
+          <h2 className="mt-4 max-w-[480px] font-serif text-[44px] font-black leading-[1.08] tracking-[-0.02em]">
+            Books that balance. Every time.
+          </h2>
+          <p className="mt-4 max-w-[440px] text-[16px] leading-[26px] text-[#B9BDE3]">
+            Double-entry enforced by the database, a full audit trail, and undo for every correction.
+          </p>
+        </div>
+        <div className="relative flex justify-center py-10">
+          <div className="pn-float"><BalanceDemo /></div>
+        </div>
+        <ul className="relative grid grid-cols-3 gap-4 border-t border-white/10 pt-6 text-[13px] text-[#B9BDE3]">
+          <li><span className="block font-semibold text-white">Undo anything</span>Reversals keep history</li>
+          <li><span className="block font-semibold text-white">Audit log</span>Every change recorded</li>
+          <li><span className="block font-semibold text-white">⌘K</span>Jump anywhere</li>
+        </ul>
       </aside>
     </main>
   );
