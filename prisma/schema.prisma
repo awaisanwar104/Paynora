@@ -1,0 +1,173 @@
+// Paynora — core data model (Part 1: foundation and ledger)
+// Money is stored as BigInt minor units (cents). Never floats.
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime     @default(now())
+  sessions     Session[]
+  memberships  Membership[]
+}
+
+model Session {
+  id        String   @id // SHA-256 of the cookie token; the raw token is never stored
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyId String? // active company
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  STANDARD
+  ACCOUNTANT
+  READ_ONLY
+}
+
+model Company {
+  id                String         @id @default(cuid())
+  name              String
+  legalName         String?
+  industry          String?
+  currency          String         @default("USD") // ISO-4217
+  fiscalYearStartMonth Int         @default(1) // 1-12
+  taxId             String?
+  country           String         @default("US")
+  lockDate          DateTime?      @db.Date // no postings on or before this date
+  nextEntryNumber   Int            @default(1)
+  createdAt         DateTime       @default(now())
+  memberships       Membership[]
+  invites           Invite[]
+  accounts          Account[]
+  journalEntries    JournalEntry[]
+  auditLogs         AuditLog[]
+}
+
+model Membership {
+  id        String   @id @default(cuid())
+  userId    String
+  companyId String
+  role      Role
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, companyId])
+}
+
+model Invite {
+  id         String    @id @default(cuid())
+  companyId  String
+  email      String
+  role       Role
+  invitedBy  String
+  acceptedAt DateTime?
+  createdAt  DateTime  @default(now())
+  company    Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, email])
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+model Account {
+  id          String        @id @default(cuid())
+  companyId   String
+  code        String
+  name        String
+  type        AccountType
+  detailType  String // e.g. "Bank", "Accounts receivable", "Cost of sales"
+  description String?
+  parentId    String?
+  isActive    Boolean       @default(true)
+  isSystem    Boolean       @default(false) // e.g. Retained earnings; cannot be deleted
+  createdAt   DateTime      @default(now())
+  company     Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  parent      Account?      @relation("SubAccounts", fields: [parentId], references: [id])
+  children    Account[]     @relation("SubAccounts")
+  lines       JournalLine[]
+
+  @@unique([companyId, code])
+  @@index([companyId, type])
+}
+
+enum EntryStatus {
+  POSTED
+  REVERSED
+}
+
+model JournalEntry {
+  id           String        @id @default(cuid())
+  companyId    String
+  number       Int
+  date         DateTime      @db.Date
+  memo         String?
+  reference    String?
+  source       String        @default("manual") // manual | invoice | bill | ... (later parts)
+  status       EntryStatus   @default(POSTED)
+  reversalOfId String?       @unique
+  reversalOf   JournalEntry? @relation("Reversal", fields: [reversalOfId], references: [id])
+  reversedBy   JournalEntry? @relation("Reversal")
+  createdById  String
+  createdAt    DateTime      @default(now())
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  lines        JournalLine[]
+
+  @@unique([companyId, number])
+  @@index([companyId, date])
+}
+
+model JournalLine {
+  id          String       @id @default(cuid())
+  entryId     String
+  accountId   String
+  description String?
+  debit       BigInt       @default(0) // minor units
+  credit      BigInt       @default(0) // minor units
+  position    Int
+  entry       JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  account     Account      @relation(fields: [accountId], references: [id])
+
+  @@index([accountId])
+  @@index([entryId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  companyId  String
+  userId     String?
+  userName   String?
+  action     String // e.g. journal.create, account.update
+  entityType String
+  entityId   String
+  summary    String
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now())
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, createdAt])
+  @@index([entityType, entityId])
+}

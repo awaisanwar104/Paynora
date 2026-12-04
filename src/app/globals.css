@@ -1,0 +1,197 @@
+@import "tailwindcss";
+
+/* Paynora design tokens (see docs/BRAND.md). Light is the default; dark follows the OS or .dark. */
+:root {
+  --pn-surface: #f7f8fc;
+  --pn-surface-raised: #ffffff;
+  --pn-surface-sunken: #eef0f7;
+  --pn-line: #e5e7eb;
+  --pn-ink: #111827;
+  --pn-ink-muted: #5b6271;
+  --pn-midnight: #0e1330;
+  --pn-on-midnight: #e6e7fb;
+  --pn-on-midnight-muted: #9ea3cf;
+  --pn-brand: #3b3fd8;
+  --pn-brand-hover: #2a2f9e;
+  --pn-brand-text: #3b3fd8;
+  --pn-brand-soft: #e6e7fb;
+  --pn-mint: #14c8a0;
+  --pn-success: #0a7d64;
+  --pn-success-soft: #d7f7ef;
+  --pn-amber: #f5a524;
+  --pn-warning: #8a5300;
+  --pn-warning-soft: #fff1d6;
+  --pn-coral: #e5484d;
+  --pn-danger: #c2272d;
+  --pn-danger-soft: #fde4e5;
+  --pn-focus: #3b3fd8;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --pn-surface: #0b0f24;
+    --pn-surface-raised: #141a38;
+    --pn-surface-sunken: #0f1430;
+    --pn-line: #262d52;
+    --pn-ink: #eef0fa;
+    --pn-ink-muted: #a3a9c7;
+    --pn-midnight: #1a2150;
+    --pn-brand-hover: #4f53e6;
+    --pn-brand-text: #a3a6ff;
+    --pn-brand-soft: #22275c;
+    --pn-success: #3fe0ba;
+    --pn-success-soft: #0d3a33;
+    --pn-warning: #ffc266;
+    --pn-warning-soft: #3d2c0a;
+    --pn-danger: #ff8a8e;
+    --pn-danger-soft: #46161a;
+    --pn-focus: #a3a6ff;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-surface: var(--pn-surface);
+  --color-raised: var(--pn-surface-raised);
+  --color-sunken: var(--pn-surface-sunken);
+  --color-line: var(--pn-line);
+  --color-ink: var(--pn-ink);
+  --color-muted: var(--pn-ink-muted);
+  --color-midnight: var(--pn-midnight);
+  --color-on-midnight: var(--pn-on-midnight);
+  --color-on-midnight-muted: var(--pn-on-midnight-muted);
+  --color-brand: var(--pn-brand);
+  --color-brand-hover: var(--pn-brand-hover);
+  --color-brand-text: var(--pn-brand-text);
+  --color-brand-soft: var(--pn-brand-soft);
+  --color-mint: var(--pn-mint);
+  --color-success: var(--pn-success);
+  --color-success-soft: var(--pn-success-soft);
+  --color-amber: var(--pn-amber);
+  --color-warning: var(--pn-warning);
+  --color-warning-soft: var(--pn-warning-soft);
+  --color-coral: var(--pn-coral);
+  --color-danger: var(--pn-danger);
+  --color-danger-soft: var(--pn-danger-soft);
+  --color-focus: var(--pn-focus);
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: var(--font-merriweather), Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-card: 0 1px 2px rgba(14, 19, 48, 0.06), 0 4px 12px rgba(14, 19, 48, 0.06);
+  --shadow-pop: 0 8px 24px rgba(14, 19, 48, 0.16);
+}
+
+@layer base {
+  html {
+    background: var(--pn-surface);
+    color: var(--pn-ink);
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-serif);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--pn-focus);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .pn-card {
+    background: var(--pn-surface-raised);
+    border: 1px solid var(--pn-line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+  }
+  .pn-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 16px;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    font-weight: 600;
+    font-size: 14px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.12s, border-color 0.12s;
+  }
+  .pn-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .pn-btn-sm { height: 28px; padding: 0 12px; font-size: 13px; }
+  .pn-btn-primary { background: var(--pn-brand); color: #fff; }
+  .pn-btn-primary:hover:not(:disabled) { background: var(--pn-brand-hover); }
+  .pn-btn-secondary { background: var(--pn-surface-raised); color: var(--pn-ink); border-color: var(--pn-line); }
+  .pn-btn-secondary:hover:not(:disabled) { background: var(--pn-surface-sunken); }
+  .pn-btn-ghost { background: transparent; color: var(--pn-brand-text); }
+  .pn-btn-ghost:hover:not(:disabled) { background: var(--pn-brand-soft); }
+  .pn-btn-danger { background: var(--pn-surface-raised); color: var(--pn-danger); border-color: var(--pn-line); }
+  .pn-btn-danger:hover:not(:disabled) { background: var(--pn-danger-soft); }
+
+  .pn-label { display: block; font-size: 13px; line-height: 18px; font-weight: 500; margin-bottom: 6px; }
+  .pn-input {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--pn-line);
+    border-radius: var(--radius-md);
+    background: var(--pn-surface-raised);
+    color: var(--pn-ink);
+    font: inherit;
+  }
+  textarea.pn-input { height: auto; padding: 8px 12px; }
+  .pn-input:focus { outline: none; border-color: var(--pn-focus); box-shadow: 0 0 0 3px var(--pn-brand-soft); }
+  .pn-hint { font-size: 12px; line-height: 16px; color: var(--pn-ink-muted); margin-top: 4px; }
+
+  .pn-badge { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 600; }
+  .pn-badge::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+  .pn-badge-neutral { background: var(--pn-surface-sunken); color: var(--pn-ink-muted); }
+  .pn-badge-info { background: var(--pn-brand-soft); color: var(--pn-brand-text); }
+  .pn-badge-success { background: var(--pn-success-soft); color: var(--pn-success); }
+  .pn-badge-warning { background: var(--pn-warning-soft); color: var(--pn-warning); }
+  .pn-badge-danger { background: var(--pn-danger-soft); color: var(--pn-danger); }
+
+  .pn-table { width: 100%; border-collapse: collapse; }
+  .pn-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--pn-ink-muted); background: var(--pn-surface-sunken); padding: 8px 12px; border-bottom: 1px solid var(--pn-line); white-space: nowrap; }
+  .pn-table td { padding: 0 12px; height: 40px; border-bottom: 1px solid var(--pn-line); }
+  .pn-table tbody tr:last-child td { border-bottom: 0; }
+  .pn-table tbody tr:hover td { background: var(--pn-surface-sunken); }
+  .pn-table tfoot td { font-weight: 600; height: 44px; border-top: 2px solid var(--pn-line); padding: 0 12px; }
+  .pn-num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pn-alert { border-radius: var(--radius-md); padding: 10px 14px; font-size: 13px; }
+  .pn-alert-error { background: var(--pn-danger-soft); color: var(--pn-danger); }
+  .pn-alert-success { background: var(--pn-success-soft); color: var(--pn-success); }
+  .pn-kbd { font-family: var(--font-mono); font-size: 11px; padding: 1px 6px; border: 1px solid currentColor; border-radius: 4px; opacity: 0.7; }
+}
+
+/* ---------- Landing page motion (respects reduced-motion) ---------- */
+@keyframes pn-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes pn-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes pn-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes pn-sheen { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.pn-rise { animation: pn-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.pn-grow { transform-origin: bottom; animation: pn-grow 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.pn-float { animation: pn-float 6s ease-in-out infinite; }
+.pn-reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.pn-reveal.is-in { opacity: 1; transform: none; }
+.pn-grid-bg {
+  background-image: linear-gradient(rgba(230, 231, 251, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(230, 231, 251, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 40%, transparent 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pn-rise, .pn-grow, .pn-float { animation: none; }
+  .pn-reveal { opacity: 1; transform: none; transition: none; }
+}
