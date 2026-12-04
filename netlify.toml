@@ -1,7 +1,9 @@
-# Netlify builds the Next.js app and applies the SQL in netlify/database/migrations
-# to Netlify Database before each deploy is published.
+# Netlify builds the Next.js app. DATABASE_URL (a Neon Postgres URL) is set in
+# the Netlify UI as a secret environment variable. Migrations run before the
+# build. Deploy previews share the same database for now, so never put an
+# experimental migration on a branch with an open PR.
 [build]
-  command = "npm run build"
+  command = "npx prisma migrate deploy && npm run build"
   publish = ".next"
 
 [build.environment]

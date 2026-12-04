@@ -2,10 +2,7 @@ import { PrismaClient } from "@prisma/client";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
-export const db = globalForPrisma.prisma ?? new PrismaClient({
-    // Netlify Database exposes its URL as NETLIFY_DB_URL; locally we use DATABASE_URL.
-    datasourceUrl: process.env.DATABASE_URL || process.env.NETLIFY_DB_URL,
-  });
+export const db = globalForPrisma.prisma ?? new PrismaClient();
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
 
