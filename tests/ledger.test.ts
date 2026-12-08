@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
+import { resetDb } from "./reset";
 import {
   accountBalances,
   createCompany,
@@ -15,10 +16,7 @@ let actor: { userId: string; userName: string };
 const acct: Record<string, string> = {};
 
 beforeAll(async () => {
-  await db.auditLog.deleteMany();
-  await db.journalEntry.deleteMany();
-  await db.company.deleteMany();
-  await db.user.deleteMany();
+  await resetDb();
   const user = await db.user.create({ data: { email: "t@paynora.test", name: "Tess", passwordHash: "x" } });
   actor = { userId: user.id, userName: user.name };
   const c = await createCompany(actor, { name: "Test Co", currency: "USD", fiscalYearStartMonth: 1, country: "US", industry: "Services" });

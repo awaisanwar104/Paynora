@@ -7,12 +7,12 @@ export interface NavItem { href: string; label: string; soon?: string }
 
 export const NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard" },
-  { href: "/banking", label: "Banking", soon: "Part 3" },
-  { href: "/sales", label: "Sales", soon: "Part 2" },
-  { href: "/expenses", label: "Expenses", soon: "Part 2" },
+  { href: "/banking", label: "Banking" },
+  { href: "/sales", label: "Sales" },
+  { href: "/expenses", label: "Expenses" },
   { href: "/reports", label: "Reports" },
   { href: "/payroll", label: "Payroll", soon: "Part 4" },
-  { href: "/taxes", label: "Taxes", soon: "Part 2" },
+  { href: "/taxes", label: "Taxes" },
   { href: "/accounts", label: "Chart of accounts" },
   { href: "/journal", label: "Journal entries" },
   { href: "/audit", label: "Audit log" },

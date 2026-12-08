@@ -42,7 +42,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <PageHeader
         title={sp.welcome ? `Welcome to Paynora, ${ctx.user.name.split(" ")[0]}` : "Dashboard"}
         description={`${company.name} · Fiscal year from ${formatDate(fyStart)}`}
-        actions={ctx.can("ledger.post") && <Link href="/journal/new" className="pn-btn pn-btn-primary">New journal entry</Link>}
+        actions={ctx.can("ledger.post") && (
+          <>
+            <Link href="/expenses/spend/new" className="pn-btn pn-btn-secondary">New expense</Link>
+            <Link href="/sales/invoices/new" className="pn-btn pn-btn-primary">New invoice</Link>
+          </>
+        )}
       />
       {sp.denied && (
         <div role="alert" className="pn-alert pn-alert-error mb-6">Your role doesn&apos;t allow that. Ask an owner or admin for access.</div>
@@ -51,7 +56,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Stat label="Cash in bank" value={<Money minor={cash} currency={cur} />} note="Bank and cash accounts" />
         <Stat label="Net income (YTD)" value={<Money minor={ytd.netIncome} currency={cur} />} note={`Income ${formatAmount(ytd.totalIncome, cur, { symbol: true })}`} tone={ytd.netIncome >= 0n ? "pos" : "neg"} />
         <Stat label="This month" value={<Money minor={mtd.netIncome} currency={cur} />} note={`Expenses ${formatAmount(mtd.totalExpenses, cur, { symbol: true })}`} />
-        <Stat label="Owed to you / by you" value={<span className="tabular-nums">{formatAmount(receivable, cur, { symbol: true })}</span>} note={`Payables ${formatAmount(payable, cur, { symbol: true })}`} />
+        <Stat label="Owed to you / by you" value={<span className="tabular-nums">{formatAmount(receivable, cur, { symbol: true })}</span>} note={<>Payables {formatAmount(payable, cur, { symbol: true })} · <Link href="/reports/ar-aging" className="text-brand-text hover:underline">Aging</Link></>} />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
@@ -107,7 +112,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   );
 }
 
-function Stat({ label, value, note, tone }: { label: string; value: React.ReactNode; note?: string; tone?: "pos" | "neg" }) {
+function Stat({ label, value, note, tone }: { label: string; value: React.ReactNode; note?: React.ReactNode; tone?: "pos" | "neg" }) {
   return (
     <div className="pn-card grid gap-1 p-6">
       <div className="text-[13px] font-medium text-muted">{label}</div>

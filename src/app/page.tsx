@@ -359,8 +359,8 @@ function Security() {
 function Roadmap() {
   const parts = [
     ["Part 1", "Foundation and ledger", "Accounts, journal entries, reports, roles, audit log, close the books.", "Live"],
-    ["Part 2", "Sales and expenses", "Invoices, estimates, online payments, bills, vendors, sales tax and VAT.", "Next"],
-    ["Part 3", "Banking and reports", "Bank feeds, AI categorization, receipt capture, reconciliation, custom reports.", "Planned"],
+    ["Part 2", "Sales and expenses", "Invoices, payments received, bills, vendors, expenses, sales tax and aging reports.", "Live"],
+    ["Part 3", "Banking and reports", "Bank feeds, AI categorization, receipt capture, reconciliation, custom reports.", "Next"],
     ["Part 4", "Payroll and platform", "Payroll, projects, time tracking, public API, integrations and mobile.", "Planned"],
   ];
   return (
