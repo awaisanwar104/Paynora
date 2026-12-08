@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { REPORT_KINDS, isReportKind, type ReportKind } from "@/lib/reports/build";
+import { REPORT_KINDS, REPORT_PERMISSION, isReportKind, type ReportKind } from "@/lib/reports/build";
 import { PRESETS } from "@/lib/reports/range";
 import { PageHeader } from "@/components/page-header";
 import { DeleteSaved } from "./saved-list";
@@ -12,12 +12,14 @@ const GROUPS: { title: string; kinds: ReportKind[] }[] = [
   { title: "Financial statements", kinds: ["profit-and-loss", "balance-sheet", "cash-flow"] },
   { title: "Who owes what", kinds: ["ar-aging", "ap-aging"] },
   { title: "Sales and spending", kinds: ["sales-by-customer", "expenses-by-vendor"] },
+  { title: "Projects and payroll", kinds: ["project-profitability", "payroll-summary"] },
   { title: "For your accountant", kinds: ["general-ledger", "trial-balance"] },
 ];
 
 export default async function ReportsPage() {
   const ctx = await requirePermission("ledger.view");
   const saved = await db.savedReport.findMany({ where: { companyId: ctx.company.id }, orderBy: { name: "asc" } });
+  const allowed = (k: ReportKind) => !REPORT_PERMISSION[k] || ctx.can(REPORT_PERMISSION[k]!);
   const presetLabel = (k?: string) => PRESETS.find(([p]) => p === k)?.[1];
   return (
     <>
@@ -28,7 +30,7 @@ export default async function ReportsPage() {
           <div className="pn-card overflow-hidden">
             <table className="pn-table">
               <tbody>
-                {saved.filter((s) => isReportKind(s.kind)).map((s) => {
+                {saved.filter((s) => isReportKind(s.kind) && allowed(s.kind)).map((s) => {
                   const p = s.params as Record<string, string>;
                   return (
                     <tr key={s.id}>
@@ -48,7 +50,7 @@ export default async function ReportsPage() {
           <section key={g.title}>
             <h2 className="mb-3 text-[16px]">{g.title}</h2>
             <div className="grid gap-4 md:grid-cols-3">
-              {g.kinds.map((k) => (
+              {g.kinds.filter(allowed).map((k) => (
                 <Link key={k} href={`/reports/${k}`} className="pn-card block p-6 transition-colors hover:border-brand-text/40">
                   <h3 className="text-[18px] leading-[26px]">{REPORT_KINDS[k].title}</h3>
                   <p className="mt-2 text-muted">{REPORT_KINDS[k].text}</p>

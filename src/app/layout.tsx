@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Merriweather } from "next/font/google";
 import "./globals.css";
 
@@ -9,7 +9,15 @@ const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["lati
 export const metadata: Metadata = {
   title: { default: "Paynora", template: "%s · Paynora" },
   description: "Calm, precise accounting for growing businesses.",
-  icons: { icon: "/paynora-mark.svg" },
+  icons: { icon: "/paynora-mark.svg", apple: "/icons/apple" },
+  appleWebApp: { capable: true, title: "Paynora", statusBarStyle: "black-translucent" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#0E1330" }, { media: "(prefers-color-scheme: dark)", color: "#0B0F24" }],
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

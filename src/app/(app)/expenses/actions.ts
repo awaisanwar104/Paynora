@@ -33,6 +33,7 @@ const spendPayload = z.object({
   accountId: z.string().default(""),
   reference: z.string().max(60).default(""),
   memo: z.string().max(1000).default(""),
+  projectId: z.string().default(""),
   lines: z.array(spendLineSchema).max(200),
 });
 
@@ -56,6 +57,7 @@ export async function createBillAction(_: FormState, form: FormData): Promise<Fo
       date: requireDate(p.date),
       dueDate: optionalDate(p.dueDate),
       memo: p.memo || null,
+      projectId: p.projectId || null,
       lines: spendLines(p.lines, ctx.company.currency),
     });
     id = bill.id;
@@ -89,6 +91,7 @@ export async function createExpenseAction(_: FormState, form: FormData): Promise
       paymentAccountId: p.accountId,
       reference: p.reference || null,
       memo: p.memo || null,
+      projectId: p.projectId || null,
       lines: spendLines(p.lines, ctx.company.currency),
     });
     id = exp.id;

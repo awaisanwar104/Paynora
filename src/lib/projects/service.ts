@@ -4,6 +4,7 @@ import { db, type Tx } from "../db";
 import { audit, type Actor } from "../audit";
 import { createInvoiceTx } from "../documents/service";
 import { LedgerError, toLedgerDate } from "../ledger/validate";
+import { lineAmount } from "../documents/calc";
 import { formatAmount } from "../money";
 import { formatDate } from "../dates";
 import { employeeName } from "../payroll/calc";
@@ -11,6 +12,11 @@ import { employeeName } from "../payroll/calc";
 /** Minutes → thousandths of an hour, for invoice quantities. */
 export function minutesToMilliHours(minutes: number): bigint {
   return (BigInt(minutes) * 1000n + 30n) / 60n;
+}
+
+/** What a time entry bills for: hours (to a thousandth) × rate, as on the invoice line. */
+export function timeAmount(minutes: number, rate: bigint): bigint {
+  return lineAmount(minutesToMilliHours(minutes), rate);
 }
 
 /** "1:30", "1.5", "90m" or "2h" → minutes. */
@@ -228,7 +234,7 @@ export async function projectFigures(companyId: string, projectId?: string): Pro
     for (const t of p.timeEntries) {
       minutes += t.minutes;
       if (t.employee) laborCost += (hourlyCost(t.employee) * BigInt(t.minutes) + 30n) / 60n;
-      if (t.billable && !t.invoiceId && t.rate !== null) unbilled += (t.rate * BigInt(t.minutes) + 30n) / 60n;
+      if (t.billable && !t.invoiceId && t.rate !== null) unbilled += timeAmount(t.minutes, t.rate);
     }
     return { id: p.id, name: p.name, customer: p.customer?.displayName ?? null, status: p.status, budget: p.budget, income, costs, minutes, laborCost, unbilled, profit: income - costs - laborCost };
   });

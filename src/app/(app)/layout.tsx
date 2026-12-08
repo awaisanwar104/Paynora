@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { requireCompany } from "@/lib/auth";
-import { Sidebar } from "@/components/sidebar";
+import { AppShell } from "@/components/app-shell";
 import { CommandPalette, PaletteButton, type Command } from "@/components/command-palette";
 import { logoutAction } from "../(auth)/actions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireCompany();
-  const hidden = ctx.can("audit.view") ? [] : ["/audit"];
+  const hidden = [...(ctx.can("audit.view") ? [] : ["/audit"]), ...(ctx.can("payroll.manage") ? [] : ["/payroll"])];
   const commands: Command[] = [
     { label: "Dashboard", href: "/dashboard", group: "Go to" },
     { label: "Chart of accounts", href: "/accounts", group: "Go to", keywords: "coa ledger" },
@@ -33,6 +33,21 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { label: "Bank rules", href: "/banking/rules", group: "Go to", keywords: "categorize automatic" },
     { label: "Reconcile", href: "/banking/reconcile", group: "Go to", keywords: "statement match" },
     { label: "Receipts", href: "/banking/receipts", group: "Go to", keywords: "photo upload scan" },
+    { label: "Projects", href: "/projects", group: "Go to", keywords: "jobs profitability" },
+    { label: "Time", href: "/time", group: "Go to", keywords: "timesheet hours tracking" },
+    { label: "Bill time", href: "/time/bill", group: "Go to", keywords: "invoice hours unbilled" },
+    ...(ctx.can("payroll.manage") ? [
+      { label: "Payroll", href: "/payroll", group: "Go to", keywords: "pay runs salaries wages" },
+      { label: "Employees", href: "/payroll/employees", group: "Go to", keywords: "staff team payroll" },
+      { label: "Payroll taxes and deductions", href: "/payroll/items", group: "Go to", keywords: "withholding" },
+      { label: "Payroll liabilities", href: "/payroll/liabilities", group: "Go to", keywords: "pay tax office" },
+      { label: "Run payroll", href: "/payroll/run", group: "Create", keywords: "pay employees" },
+      { label: "Add employee", href: "/payroll/employees/new", group: "Create", keywords: "hire staff" },
+    ] : []),
+    ...(ctx.can("api.manage") ? [
+      { label: "API keys", href: "/settings/api", group: "Settings", keywords: "developers integration token" },
+      { label: "Webhooks", href: "/settings/webhooks", group: "Settings", keywords: "integration events notify" },
+    ] : []),
     ...(ctx.can("audit.view") ? [{ label: "Audit log", href: "/audit", group: "Go to", keywords: "history changes" }] : []),
     { label: "Company settings", href: "/settings", group: "Settings", keywords: "lock date close books" },
     { label: "Team and roles", href: "/settings/team", group: "Settings", keywords: "users invite members" },
@@ -48,33 +63,34 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       { label: "Upload receipt", href: "/banking/receipts", group: "Create", keywords: "photo" },
       { label: "New customer", href: "/sales/customers/new", group: "Create" },
       { label: "New vendor", href: "/expenses/vendors/new", group: "Create" },
+      { label: "New project", href: "/projects/new", group: "Create" },
+      { label: "Log time", href: "/time", group: "Create", keywords: "hours timesheet" },
     ] : []),
     ...(ctx.can("accounts.manage") ? [{ label: "New account", href: "/accounts/new", group: "Create" }] : []),
   ];
   return (
-    <div className="grid min-h-screen grid-cols-[232px_1fr]">
-      <aside className="bg-midnight">
-        <div className="sticky top-0 h-screen">
-          <Sidebar hidden={hidden} />
-        </div>
-      </aside>
-      <div className="min-w-0">
-        <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b border-line bg-surface/90 px-8 backdrop-blur">
-          <PaletteButton />
-          <div className="ml-auto flex items-center gap-4">
-            <Link href="/companies" className="font-semibold hover:text-brand-text" title="Switch company">
-              {ctx.company.name}
-            </Link>
-            <span className="text-muted">·</span>
-            <span className="text-muted">{ctx.user.name}</span>
-            <form action={logoutAction}>
-              <button className="pn-btn pn-btn-ghost pn-btn-sm">Log out</button>
-            </form>
-          </div>
-        </header>
-        <main className="mx-auto max-w-[1200px] px-8 py-8">{children}</main>
-      </div>
+    <>
+      <AppShell
+        hidden={hidden}
+        header={
+          <>
+            <PaletteButton />
+            <div className="ml-auto flex min-w-0 items-center gap-3 md:gap-4">
+              <Link href="/companies" className="truncate font-semibold hover:text-brand-text" title="Switch company">
+                {ctx.company.name}
+              </Link>
+              <span className="hidden text-muted md:inline">·</span>
+              <span className="hidden text-muted md:inline">{ctx.user.name}</span>
+              <form action={logoutAction}>
+                <button className="pn-btn pn-btn-ghost pn-btn-sm">Log out</button>
+              </form>
+            </div>
+          </>
+        }
+      >
+        {children}
+      </AppShell>
       <CommandPalette commands={commands} />
-    </div>
+    </>
   );
 }

@@ -82,7 +82,7 @@ export default async function TaxesPage({ searchParams }: { searchParams: Promis
           <section className="pn-card content-start p-6">
             <h2 className="mb-4 text-[16px]">Add a tax rate</h2>
             <TaxRateForm accounts={liabilities.map((a) => ({ ...a, isDefault: a.detailType === "Tax payable" }))} />
-            <p className="mt-4 text-[13px] text-muted">When you pay the tax you owe, post a journal entry that debits the tax account and credits your bank. Preparing returns arrives in Part 4.</p>
+            <p className="mt-4 text-[13px] text-muted">When you pay the tax you owe, post a journal entry that debits the tax account and credits your bank. Paynora doesn&apos;t prepare or file tax returns.</p>
           </section>
         )}
       </div>

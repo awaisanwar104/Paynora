@@ -12,9 +12,9 @@ let nextKey = 10;
 
 /** Category lines for bills (owed to a vendor) and expenses (paid now). */
 export function SpendForm({
-  kind, vendors, categories, payAccounts = [], currency, today, defaultTerms, vendorId, action,
+  kind, vendors, categories, payAccounts = [], projects = [], currency, today, defaultTerms, vendorId, projectId: initialProject, action,
 }: {
-  kind: "bill" | "expense"; vendors: Vendor[]; categories: Opt[]; payAccounts?: Opt[];
+  kind: "bill" | "expense"; vendors: Vendor[]; categories: Opt[]; payAccounts?: Opt[]; projects?: Opt[]; projectId?: string;
   currency: string; today: string; defaultTerms: number; vendorId?: string; action: (s: FormState, f: FormData) => Promise<FormState>;
 }) {
   const [state, formAction] = useActionState(action, undefined);
@@ -26,6 +26,7 @@ export function SpendForm({
   const [accountId, setAccountId] = useState(payAccounts[0]?.id ?? "");
   const [reference, setReference] = useState("");
   const [memo, setMemo] = useState("");
+  const [projectId, setProjectId] = useState(initialProject ?? "");
   const [lines, setLines] = useState<Line[]>([{ key: 1, accountId: "", description: "", amount: "" }, { key: 2, accountId: "", description: "", amount: "" }]);
 
   const terms = vendors.find((v) => v.id === party)?.terms ?? defaultTerms;
@@ -49,7 +50,7 @@ export function SpendForm({
 
   return (
     <form action={formAction} className="grid gap-6">
-      <input type="hidden" name="payload" value={JSON.stringify({ partyId: party, date, dueDate: isBill ? due : undefined, accountId, reference, memo, lines })} />
+      <input type="hidden" name="payload" value={JSON.stringify({ partyId: party, date, dueDate: isBill ? due : undefined, accountId, reference, memo, projectId, lines })} />
       <FormMessage state={state} />
       <section className="pn-card grid gap-5 p-6 md:grid-cols-2 xl:grid-cols-4">
         <div className="xl:col-span-2">
@@ -83,6 +84,15 @@ export function SpendForm({
           <label className="pn-label" htmlFor="reference">{isBill ? "Bill no." : "Reference"} <span className="font-normal text-muted">(optional)</span></label>
           <input className="pn-input" id="reference" value={reference} onChange={(e) => setReference(e.target.value)} placeholder={isBill ? "Vendor's invoice no." : "Receipt no."} />
         </div>
+        {projects.length > 0 && (
+          <div>
+            <label className="pn-label" htmlFor="project">Project <span className="font-normal text-muted">(optional)</span></label>
+            <select className="pn-input" id="project" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+              <option value="">No project</option>
+              {projects.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </div>
+        )}
       </section>
 
       <section className="pn-card overflow-x-auto">

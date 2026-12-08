@@ -6,7 +6,7 @@ import { createExpense, createInvoice, saveCustomer, saveVendor } from "../docum
 import { postJournalEntry } from "../ledger/service";
 import { logTime, saveProject } from "../projects/service";
 import { parseQuantity } from "../documents/calc";
-import { buildReport, isReportKind, REPORT_KINDS, type Report } from "../reports/build";
+import { buildReport, isReportKind, REPORT_KINDS, REPORT_PERMISSION, type Report } from "../reports/build";
 import { ApiError, dateIn, day, money, moneyIn, notFound, paging, readJson, type ApiContext } from "./api";
 
 const str = z.string().trim().max(300);
@@ -303,6 +303,7 @@ function reportJson(kind: string, r: Report, cur: string) {
 
 export async function getReport(ctx: ApiContext, kind: string) {
   if (!isReportKind(kind)) throw new ApiError(404, "not_found", `Unknown report. Use one of: ${Object.keys(REPORT_KINDS).join(", ")}.`);
+  if (REPORT_PERMISSION[kind]) throw new ApiError(403, "forbidden", "This report holds private payroll figures and isn't available through the API.");
   const company = await db.company.findUniqueOrThrow({ where: { id: ctx.companyId } });
   const q = ctx.url.searchParams;
   const params = { preset: q.get("preset") ?? undefined, from: q.get("from") ?? undefined, to: q.get("to") ?? undefined, asOf: q.get("as_of") ?? undefined, columns: q.get("columns") ?? undefined, account: q.get("account_id") ?? undefined };
