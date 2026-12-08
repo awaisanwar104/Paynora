@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import { FormMessage, SubmitButton } from "@/components/form";
 import { formatAmount, parseAmount } from "@/lib/money";
@@ -7,6 +8,7 @@ import { createInvoiceAction } from "../../actions";
 
 type Customer = { id: string; displayName: string; terms: number | null };
 type Item = { id: string; name: string; description: string | null; price: string; taxable: boolean };
+type Income = { id: string; label: string };
 type Rate = { id: string; name: string; rateBps: number };
 type Line = { key: number; itemId: string; description: string; quantity: string; unitPrice: string; taxRateId: string };
 
@@ -22,9 +24,9 @@ function safe<T>(f: () => T): T | null {
 }
 
 export function InvoiceForm({
-  customers, items, rates, currency, today, defaultTerms, customerId,
+  customers, items, income, rates, currency, today, defaultTerms, customerId,
 }: {
-  customers: Customer[]; items: Item[]; rates: Rate[]; currency: string; today: string; defaultTerms: number; customerId?: string;
+  customers: Customer[]; items: Item[]; income: Income[]; rates: Rate[]; currency: string; today: string; defaultTerms: number; customerId?: string;
 }) {
   const [state, action] = useActionState(createInvoiceAction, undefined);
   const [customer, setCustomer] = useState(customerId ?? "");
@@ -58,7 +60,7 @@ export function InvoiceForm({
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const pickItem = (key: number, itemId: string) => {
     const it = items.find((i) => i.id === itemId);
-    update(key, it ? { itemId, description: it.description || it.name, unitPrice: it.price, taxRateId: it.taxable ? defaultRate : "" } : { itemId: "" });
+    update(key, it ? { itemId, description: it.description || it.name, unitPrice: it.price, taxRateId: it.taxable ? defaultRate : "" } : { itemId });
   };
   const money = (m: bigint) => formatAmount(m, currency, { symbol: true });
 
@@ -73,7 +75,7 @@ export function InvoiceForm({
             <option value="">Choose a customer…</option>
             {customers.map((c) => <option key={c.id} value={c.id}>{c.displayName}</option>)}
           </select>
-          {customers.length === 0 && <p className="pn-hint">No customers yet. <a className="text-brand-text underline" href="/sales/customers/new">Add one first.</a></p>}
+          {customers.length === 0 && <p className="pn-hint">No customers yet. <Link className="text-brand-text underline" href="/sales/customers/new">Add one first.</Link></p>}
         </div>
         <div>
           <label className="pn-label" htmlFor="date">Invoice date</label>
@@ -104,8 +106,9 @@ export function InvoiceForm({
               <tr key={l.key}>
                 <td className="py-2">
                   <select className="pn-input" aria-label={`Line ${i + 1} product`} value={l.itemId} onChange={(e) => pickItem(l.key, e.target.value)}>
-                    <option value="">{items.length ? "Choose…" : "No products yet"}</option>
-                    {items.map((it) => <option key={it.id} value={it.id}>{it.name}</option>)}
+                    <option value="">Choose…</option>
+                    {items.length > 0 && <optgroup label="Products and services">{items.map((it) => <option key={it.id} value={it.id}>{it.name}</option>)}</optgroup>}
+                    <optgroup label="Or straight to an income account">{income.map((a) => <option key={a.id} value={"acct:" + a.id}>{a.label}</option>)}</optgroup>
                   </select>
                 </td>
                 <td className="py-2"><input className="pn-input" aria-label={`Line ${i + 1} description`} value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} /></td>

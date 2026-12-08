@@ -2,15 +2,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-/** Tabs across the top of a section (Sales, Expenses). The first tab matches only its exact path. */
-export function SubNav({ tabs }: { tabs: { href: string; label: string }[] }) {
+type Tab = { href: string; label: string; match?: string[] };
+
+/** Tabs across the top of a section (Sales, Expenses). The first tab owns any sub-path no other tab claims. */
+export function SubNav({ tabs }: { tabs: Tab[] }) {
   const path = usePathname();
+  const owns = (t: Tab) => [t.href, ...(t.match ?? [])].some((h) => path === h || path.startsWith(h + "/"));
   return (
     <nav aria-label="Section" className="mb-6 flex gap-1 border-b border-line">
       {tabs.map((t, i) => {
-        const active = i === 0
-          ? path === t.href || (path.startsWith(t.href + "/") && !tabs.slice(1).some((o) => path.startsWith(o.href)))
-          : path === t.href || path.startsWith(t.href + "/");
+        const active = i === 0 ? owns(t) && !tabs.slice(1).some(owns) : owns(t);
         return (
           <Link
             key={t.href}

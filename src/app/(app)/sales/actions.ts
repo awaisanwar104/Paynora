@@ -112,7 +112,8 @@ export async function createInvoiceAction(_: FormState, form: FormData): Promise
     const lines = p.lines
       .filter((l) => l.itemId || l.description.trim() || l.unitPrice.trim())
       .map((l, i) => ({
-        itemId: l.itemId || null,
+        itemId: l.itemId && !l.itemId.startsWith("acct:") ? l.itemId : null,
+        accountId: l.itemId.startsWith("acct:") ? l.itemId.slice(5) : null,
         description: l.description,
         quantity: quantityOf(l.quantity, `Line ${i + 1}`),
         unitPrice: amountOf(l.unitPrice, cur, `Line ${i + 1}`),

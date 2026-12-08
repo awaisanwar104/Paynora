@@ -97,7 +97,7 @@ export function ApplyForm({
             </button>
           )}
         </div>
-        {!partyId ? <p className="p-5 text-muted">Choose a {isPay ? "customer" : "vendor"} to see what's open.</p>
+        {!partyId ? <p className="p-5 text-muted">Choose a {isPay ? "customer" : "vendor"} to see what&apos;s open.</p>
           : docs.length === 0 ? <p className="p-5 text-muted">Nothing open for this {isPay ? "customer" : "vendor"}.</p> : (
           <table className="pn-table mt-3">
             <thead><tr><th className="w-10" /><th>{isPay ? "Invoice" : "Bill"}</th><th>Date</th><th>Due</th><th className="pn-num">Total</th><th className="pn-num">Open</th><th className="w-[160px] pn-num">Payment</th></tr></thead>

@@ -43,12 +43,15 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
         <aside className="grid content-start gap-6">
           <section className="pn-card p-5">
             <h2 className="text-[16px]">In your books</h2>
-            <dl className="mt-3 grid grid-cols-[1fr_auto] gap-y-1.5 text-[14px]">
-              {Object.values(inv.lines.reduce<Record<string, { name: string; amt: bigint }>>((acc, l) => {
-                const k = l.account.code;
-                acc[k] = { name: `${l.account.code} ${l.account.name}`, amt: (acc[k]?.amt ?? 0n) + l.amount };
-                return acc;
-              }, {})).map((r) => <div key={r.name} className="contents"><dt className="text-muted">{r.name}</dt><dd className="text-right"><Money minor={r.amt} currency={cur} /></dd></div>)}
+            <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 text-[14px]">
+              <dt className="font-medium">Receivable (debit)</dt><dd className="text-right font-medium"><Money minor={inv.total} currency={cur} /></dd>
+              {[...inv.lines.reduce((acc, l) => {
+                const k = `${l.account.code} ${l.account.name}`;
+                return acc.set(k, (acc.get(k) ?? 0n) + l.amount);
+              }, new Map<string, bigint>())].map(([name, amt]) => (
+                <div key={name} className="contents"><dt className="text-muted">{name}</dt><dd className="text-right"><Money minor={amt} currency={cur} /></dd></div>
+              ))}
+              {inv.taxTotal > 0n && <><dt className="text-muted">Sales tax owed</dt><dd className="text-right"><Money minor={inv.taxTotal} currency={cur} /></dd></>}
             </dl>
             <Link href={`/journal/${inv.journalEntryId}`} className="mt-4 inline-block text-[13px] text-brand-text underline">View journal entry</Link>
           </section>

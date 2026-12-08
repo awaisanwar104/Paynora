@@ -5,7 +5,9 @@ import { formatAmount } from "../money";
 import type { OpenDoc } from "@/components/docs/apply-form";
 
 export async function moneyAccounts(companyId: string, detailTypes: string[]) {
-  const rows = await db.account.findMany({ where: { companyId, isActive: true, detailType: { in: detailTypes } }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } });
+  const rows = await db.account.findMany({ where: { companyId, isActive: true, detailType: { in: detailTypes } }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true, detailType: true } });
+  // Bank accounts first, so the usual choice is the default.
+  rows.sort((a, b) => detailTypes.indexOf(a.detailType) - detailTypes.indexOf(b.detailType));
   return rows.map((a) => ({ id: a.id, label: `${a.code} ${a.name}` }));
 }
 

@@ -23,6 +23,20 @@ Calm, precise cloud accounting for small and growing businesses.
 | Audit log | Every change: who, when, and before/after values. Filter by record type and user |
 | UX | ⌘K command palette, dark mode (follows the OS), Merriweather headings + Inter, tabular amounts |
 
+## Status: Part 2 (sales and expenses)
+
+| Area | What works |
+|---|---|
+| Customers and vendors | Contact details, payment terms (or the company default), open balance, history of invoices, payments, bills and expenses |
+| Products and services | Price, income account, optional cost and expense account, taxable by default |
+| Sales tax | Rates in basis points, each posting to a liability account; tax owed now and collected in a period |
+| Invoices | Numbered per company (INV-1001…), lines from products or straight to an income account, per-line tax, due date from terms, live totals, print / save as PDF view, void (when unpaid) |
+| Payments received | Split one payment across several invoices; deposit to a bank or cash account; over-payment refused (also under concurrent saves); void reopens the invoices |
+| Bills and bill payments | Bills by category, due dates, pay several bills at once from bank, cash or credit card, void |
+| Expenses | Paid-on-the-spot spending (card, cash, bank) split across categories |
+| Posting | Every document posts exactly one journal entry in the same transaction; voiding posts a reversal. Document entries can't be reversed from the journal, so the two never drift apart |
+| Reports | Receivables aging and payables aging (current, 1–30, 31–60, 61–90, over 90 days) |
+
 Still to come in Part 1: two-factor login (TOTP), passkeys and Google sign-in, password reset by email,
 and sending invite emails (invites already work: the person joins automatically when they sign up with
 the invited address).
@@ -63,6 +77,7 @@ npm run build && npm start   # then, in another terminal:
 
 ```bash
 BASE_URL=http://localhost:3000 npm run test:e2e   # browser walkthrough of the whole Part 1 flow
+BASE_URL=http://localhost:3000 node e2e/sales.cjs  # Part 2: invoice, payment, bill, expense, aging, voids
 ```
 
 ## Project layout
@@ -73,10 +88,11 @@ prisma/migrations/          includes the ledger-integrity triggers
 src/lib/ledger/             validation, posting, reversal, balances, reports, chart templates
 src/lib/auth.ts             sessions, current company, permission checks
 src/lib/team.ts             company settings, lock date, invites and roles
+src/lib/documents/          invoices, payments, bills, expenses: pure maths (calc.ts) and posting (service.ts)
 src/app/(auth)/             login and sign-up
-src/app/(app)/              the signed-in app (dashboard, accounts, journal, reports, audit, settings)
+src/app/(app)/              the signed-in app (dashboard, sales, expenses, taxes, accounts, journal, reports, audit, settings)
 tests/                      Vitest unit and database tests
-e2e/smoke.cjs               Playwright end-to-end walkthrough
+e2e/smoke.cjs, e2e/sales.cjs  Playwright end-to-end walkthroughs
 ```
 
 ## Deploying to Netlify
