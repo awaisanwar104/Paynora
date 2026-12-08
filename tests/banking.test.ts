@@ -42,7 +42,7 @@ describe("importing statements", () => {
 
   it("suggests categories from well-known merchants", async () => {
     const gh = await txn("GITHUB INC SAN FRANCISCO");
-    expect([gh.suggestionSource, gh.categoryAccountId, gh.payee]).toEqual(["keyword", acct["6600"], "Github San"]);
+    expect([gh.suggestionSource, gh.categoryAccountId, gh.payee]).toEqual(["keyword", acct["6600"], "Github"]);
     const fee = await txn("Monthly service charge");
     expect([fee.suggestionSource, fee.categoryAccountId]).toEqual(["keyword", acct["6100"]]);
   });

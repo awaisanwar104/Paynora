@@ -3,17 +3,18 @@
 //   2. history: what this payee was categorized as before (the books learn from you);
 //   3. a built-in list of well-known merchants and words.
 
-const NOISE = new Set(["pos", "debit", "credit", "card", "purchase", "payment", "visa", "mastercard", "mc", "ach", "online", "transfer", "recurring", "withdrawal", "deposit", "ref", "id", "inc", "llc", "ltd", "co", "the", "www", "com", "txn", "trx", "sq", "tst", "pp", "paypal"]);
+const NOISE = new Set(["pos", "debit", "credit", "card", "purchase", "payment", "visa", "mastercard", "mc", "ach", "online", "transfer", "recurring", "withdrawal", "deposit", "ref", "id", "inc", "llc", "ltd", "co", "the", "www", "com", "txn", "trx", "sq", "tst", "pp", "paypal", "from", "and", "for", "monthly", "charge", "service", "fee", "fees"]);
 
-/** "POS DEBIT 0412 STARBUCKS #1234 SEATTLE WA" → "starbucks seattle wa"-ish key, first 2 meaningful words. */
+/** "POS DEBIT 0412 STARBUCKS #1234 SEATTLE WA" → "starbucks": the first meaningful word (two if it is very short). */
 export function payeeKey(description: string): string {
   const words = description
     .toLowerCase()
     .replace(/[*#]/g, " ")
     .replace(/[^a-z& ]+/g, " ")
     .split(/\s+/)
-    .filter((w) => w.length > 1 && !NOISE.has(w));
-  return words.slice(0, 2).join(" ");
+    .filter((w) => w.length > 2 && !NOISE.has(w));
+  if (words.length === 0) return "";
+  return words[0].length <= 3 && words[1] ? `${words[0]} ${words[1]}` : words[0];
 }
 
 /** A tidy display name for the payee, from its key. */
