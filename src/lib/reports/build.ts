@@ -1,0 +1,257 @@
+// Every report as one table model, so it can be shown on screen, exported to CSV and saved.
+import { db } from "../db";
+import { formatDate, isoDate } from "../dates";
+import { formatAmount } from "../money";
+import { accountBalances, balanceSheet, trialBalance, type AccountBalance } from "../ledger/service";
+import { naturalBalance, toLedgerDate } from "../ledger/validate";
+import { fiscalYearStart } from "../dates";
+import { AGING_BUCKETS, agingBucket } from "../documents/calc";
+import { payablesAging, receivablesAging } from "../documents/service";
+import { periods, resolveAsOf, resolveRange, type RangeParams } from "./range";
+
+export type Cell = bigint | string | null;
+export interface ReportRow { label: string; cells: Cell[]; kind?: "section" | "row" | "total" | "grand"; indent?: boolean; href?: string }
+export interface Report { title: string; subtitle: string; columns: string[]; rows: ReportRow[]; note?: string; check?: { ok: boolean; text: string } }
+export interface Params extends RangeParams { columns?: string; account?: string }
+type Company = { id: string; currency: string; fiscalYearStartMonth: number };
+
+export const REPORT_KINDS = {
+  "profit-and-loss": { title: "Profit and loss", text: "Income minus expenses for a period, as one column or by month or quarter.", dates: "range", options: ["columns"] },
+  "balance-sheet": { title: "Balance sheet", text: "What you own, what you owe and your equity on a date.", dates: "asOf", options: [] },
+  "cash-flow": { title: "Cash flow statement", text: "Where cash came from and went: operating, investing and financing.", dates: "range", options: [] },
+  "general-ledger": { title: "General ledger", text: "Every posted line, account by account, with running balances.", dates: "range", options: ["account"] },
+  "trial-balance": { title: "Trial balance", text: "Every account's debit or credit balance. Proves your books balance.", dates: "asOf", options: [] },
+  "sales-by-customer": { title: "Sales by customer", text: "What each customer bought in a period, before and after tax.", dates: "range", options: [] },
+  "expenses-by-vendor": { title: "Expenses by vendor", text: "Spending per vendor or payee: bills, expenses and bank lines.", dates: "range", options: [] },
+  "ar-aging": { title: "Receivables aging", text: "Unpaid invoices by customer, grouped by days past due.", dates: "none", options: [] },
+  "ap-aging": { title: "Payables aging", text: "Unpaid bills by vendor, grouped by days past due.", dates: "none", options: [] },
+} as const;
+export type ReportKind = keyof typeof REPORT_KINDS;
+export const isReportKind = (k: string): k is ReportKind => k in REPORT_KINDS;
+
+const dayBefore = (d: Date) => new Date(d.getTime() - 86_400_000);
+
+export async function buildReport(kind: ReportKind, company: Company, p: Params, today = new Date()): Promise<Report> {
+  const t = toLedgerDate(today);
+  const fy = company.fiscalYearStartMonth;
+  switch (kind) {
+    case "profit-and-loss": return profitAndLossReport(company, resolveRange(p, t, fy), p.columns === "month" || p.columns === "quarter" ? p.columns : "total");
+    case "balance-sheet": return balanceSheetReport(company, resolveAsOf(p, t, fy));
+    case "trial-balance": return trialBalanceReport(company, resolveAsOf(p, t, fy));
+    case "cash-flow": return cashFlowReport(company, resolveRange(p, t, fy));
+    case "general-ledger": return generalLedgerReport(company, resolveRange(p, t, fy), p.account);
+    case "sales-by-customer": return salesByCustomerReport(company, resolveRange(p, t, fy));
+    case "expenses-by-vendor": return expensesByVendorReport(company, resolveRange(p, t, fy));
+    case "ar-aging": return agingReport(company, "ar", t);
+    case "ap-aging": return agingReport(company, "ap", t);
+  }
+}
+
+const span = (r: { from: Date; to: Date }) => `${formatDate(r.from)} to ${formatDate(r.to)}`;
+const acctRow = (a: { id: string; code: string; name: string }, cells: Cell[]): ReportRow => ({ label: `${a.code} ${a.name}`, cells, indent: true, href: `/accounts/${a.id}` });
+
+// ---------------------------------------------------------------- profit and loss
+
+async function profitAndLossReport(c: Company, r: { from: Date; to: Date }, by: "total" | "month" | "quarter"): Promise<Report> {
+  const cols = by === "total" ? [{ ...r, label: "Total" }] : periods(r.from, r.to, by);
+  const sets = await Promise.all(cols.map((p) => accountBalances(c.id, { from: p.from, to: p.to })));
+  if (by !== "total") { sets.push(await accountBalances(c.id, r)); cols.push({ ...r, label: "Total" }); }
+  const rows: ReportRow[] = [];
+  const section = (type: "INCOME" | "EXPENSE", title: string) => {
+    const ids = new Set(sets.flatMap((s) => s.filter((a) => a.type === type && a.balance !== 0n).map((a) => a.id)));
+    const accts = sets[0].filter((a) => ids.has(a.id));
+    rows.push({ label: title, cells: cols.map(() => null), kind: "section" });
+    for (const a of accts) rows.push(acctRow(a, sets.map((s) => s.find((x) => x.id === a.id)!.balance)));
+    const totals = sets.map((s) => s.filter((a) => a.type === type).reduce((n, a) => n + a.balance, 0n));
+    rows.push({ label: `Total ${title.toLowerCase()}`, cells: totals, kind: "total" });
+    return totals;
+  };
+  const inc = section("INCOME", "Income");
+  const exp = section("EXPENSE", "Expenses");
+  rows.push({ label: "Net income", cells: inc.map((v, i) => v - exp[i]), kind: "grand" });
+  return { title: "Profit and loss", subtitle: span(r), columns: cols.map((x) => x.label), rows };
+}
+
+// ---------------------------------------------------------------- balance sheet and trial balance
+
+async function balanceSheetReport(c: Company, asOf: Date): Promise<Report> {
+  const bs = await balanceSheet(c.id, asOf, fiscalYearStart(asOf, c.fiscalYearStartMonth));
+  const rows: ReportRow[] = [];
+  const sec = (title: string, list: AccountBalance[], total: bigint, extra: ReportRow[] = []) => {
+    rows.push({ label: title, cells: [null], kind: "section" });
+    list.forEach((a) => rows.push(acctRow(a, [a.balance])));
+    rows.push(...extra);
+    rows.push({ label: `Total ${title.toLowerCase()}`, cells: [total], kind: "total" });
+  };
+  sec("Assets", bs.assets, bs.totalAssets);
+  sec("Liabilities", bs.liabilities, bs.totalLiabilities);
+  sec("Equity", bs.equity, bs.totalEquity, [
+    { label: "Retained earnings (prior years)", cells: [bs.priorEarnings], indent: true },
+    { label: "Net income (this fiscal year)", cells: [bs.currentEarnings], indent: true },
+  ]);
+  rows.push({ label: "Total liabilities and equity", cells: [bs.totalLiabilities + bs.totalEquity], kind: "grand" });
+  return { title: "Balance sheet", subtitle: `As of ${formatDate(asOf)}`, columns: ["Amount"], rows, check: { ok: bs.balanced, text: bs.balanced ? "Assets equal liabilities plus equity" : "Out of balance" } };
+}
+
+async function trialBalanceReport(c: Company, asOf: Date): Promise<Report> {
+  const tb = await trialBalance(c.id, asOf);
+  return {
+    title: "Trial balance", subtitle: `As of ${formatDate(asOf)}`, columns: ["Debit", "Credit"],
+    rows: [
+      ...tb.lines.map((l) => ({ ...acctRow(l, [l.tbDebit || null, l.tbCredit || null]), indent: false })),
+      { label: "Total", cells: [tb.totalDebit, tb.totalCredit], kind: "grand" as const },
+    ],
+    check: { ok: tb.balanced, text: tb.balanced ? "Balanced: debits equal credits" : "Out of balance" },
+  };
+}
+
+// ---------------------------------------------------------------- cash flow (indirect method)
+
+const OPERATING_ASSETS = ["Accounts receivable", "Inventory", "Other current asset"];
+const INVESTING_ASSETS = ["Fixed asset", "Other asset"];
+const CASH = ["Bank", "Cash"];
+
+async function cashFlowReport(c: Company, r: { from: Date; to: Date }): Promise<Report> {
+  const [start, end, pl] = await Promise.all([accountBalances(c.id, { to: dayBefore(r.from) }), accountBalances(c.id, { to: r.to }), accountBalances(c.id, r)]);
+  const delta = (a: AccountBalance) => a.balance - (start.find((s) => s.id === a.id)?.balance ?? 0n);
+  const netIncome = pl.filter((a) => a.type === "INCOME").reduce((n, a) => n + a.balance, 0n) - pl.filter((a) => a.type === "EXPENSE").reduce((n, a) => n + a.balance, 0n);
+  const rows: ReportRow[] = [];
+  const block = (title: string, items: { a: AccountBalance; v: bigint }[], lead: ReportRow[] = []) => {
+    rows.push({ label: title, cells: [null], kind: "section" }, ...lead);
+    const shown = items.filter((x) => x.v !== 0n);
+    shown.forEach((x) => {
+      const grew = x.a.type === "ASSET" ? x.v < 0n : x.v > 0n; // assets growing use cash; liabilities and equity growing bring it in
+      rows.push({ ...acctRow(x.a, [x.v]), label: `${grew ? "Increase" : "Decrease"} in ${x.a.name}` });
+    });
+    const total = lead.reduce((n, l) => n + (l.cells[0] as bigint), 0n) + shown.reduce((n, x) => n + x.v, 0n);
+    rows.push({ label: `Net cash from ${title.toLowerCase().replace(" activities", "")} activities`, cells: [total], kind: "total" });
+    return total;
+  };
+  const operating = block("Operating activities", [
+    ...end.filter((a) => a.type === "ASSET" && OPERATING_ASSETS.includes(a.detailType)).map((a) => ({ a, v: -delta(a) })),
+    ...end.filter((a) => a.type === "LIABILITY" && a.detailType !== "Long-term liability").map((a) => ({ a, v: delta(a) })),
+  ], [{ label: "Net income", cells: [netIncome], indent: true }]);
+  const investing = block("Investing activities", end.filter((a) => a.type === "ASSET" && INVESTING_ASSETS.includes(a.detailType)).map((a) => ({ a, v: -delta(a) })));
+  const financing = block("Financing activities", [
+    ...end.filter((a) => a.type === "LIABILITY" && a.detailType === "Long-term liability").map((a) => ({ a, v: delta(a) })),
+    ...end.filter((a) => a.type === "EQUITY").map((a) => ({ a, v: delta(a) })),
+  ]);
+  const cashStart = start.filter((a) => CASH.includes(a.detailType)).reduce((n, a) => n + a.balance, 0n);
+  const cashEnd = end.filter((a) => CASH.includes(a.detailType)).reduce((n, a) => n + a.balance, 0n);
+  const net = operating + investing + financing;
+  rows.push(
+    { label: "Net change in cash", cells: [net], kind: "grand" },
+    { label: "Cash at the start", cells: [cashStart] },
+    { label: "Cash at the end", cells: [cashEnd], kind: "total" },
+  );
+  return { title: "Cash flow statement", subtitle: span(r), columns: ["Amount"], rows, check: { ok: net === cashEnd - cashStart, text: net === cashEnd - cashStart ? "Agrees with the change in your bank and cash accounts" : "Doesn't agree with the change in cash" } };
+}
+
+// ---------------------------------------------------------------- general ledger
+
+async function generalLedgerReport(c: Company, r: { from: Date; to: Date }, accountId?: string): Promise<Report> {
+  const accounts = await db.account.findMany({ where: { companyId: c.id, ...(accountId ? { id: accountId } : {}) }, orderBy: { code: "asc" } });
+  const opening = await accountBalances(c.id, { to: dayBefore(r.from) });
+  const lines = await db.journalLine.findMany({
+    where: { accountId: { in: accounts.map((a) => a.id) }, entry: { companyId: c.id, date: { gte: toLedgerDate(r.from), lte: toLedgerDate(r.to) } } },
+    include: { entry: { select: { id: true, number: true, date: true, memo: true } } },
+    orderBy: [{ entry: { date: "asc" } }, { entry: { number: "asc" } }, { position: "asc" }],
+    take: 20000,
+  });
+  const rows: ReportRow[] = [];
+  for (const a of accounts) {
+    const mine = lines.filter((l) => l.accountId === a.id);
+    const open = opening.find((o) => o.id === a.id)?.balance ?? 0n;
+    if (mine.length === 0 && open === 0n) continue;
+    rows.push({ label: `${a.code} ${a.name}`, cells: [null, null, null, null, null], kind: "section", href: `/accounts/${a.id}` });
+    rows.push({ label: "Opening balance", cells: [isoDate(r.from), null, null, null, open], indent: true });
+    let run = open, dr = 0n, cr = 0n;
+    for (const l of mine) {
+      run += naturalBalance(a.type, l.debit, l.credit);
+      dr += l.debit; cr += l.credit;
+      rows.push({ label: `#${l.entry.number} ${l.description || l.entry.memo || ""}`.trim(), cells: [isoDate(l.entry.date), l.entry.memo ?? "", l.debit || null, l.credit || null, run], indent: true, href: `/journal/${l.entry.id}` });
+    }
+    rows.push({ label: `Total ${a.name}`, cells: [null, null, dr, cr, run], kind: "total" });
+  }
+  return { title: "General ledger", subtitle: span(r), columns: ["Date", "Memo", "Debit", "Credit", "Balance"], rows, note: lines.length === 20000 ? "Showing the first 20,000 lines. Narrow the dates or pick one account." : undefined };
+}
+
+// ---------------------------------------------------------------- by contact
+
+async function salesByCustomerReport(c: Company, r: { from: Date; to: Date }): Promise<Report> {
+  const groups = await db.invoice.groupBy({ by: ["customerId"], where: { companyId: c.id, status: "POSTED", date: { gte: toLedgerDate(r.from), lte: toLedgerDate(r.to) } }, _sum: { subtotal: true, taxTotal: true, total: true }, _count: true });
+  const customers = await db.customer.findMany({ where: { id: { in: groups.map((g) => g.customerId) } }, select: { id: true, displayName: true } });
+  const list = groups.map((g) => ({ g, name: customers.find((x) => x.id === g.customerId)?.displayName ?? "?" })).sort((a, b) => Number((b.g._sum.subtotal ?? 0n) - (a.g._sum.subtotal ?? 0n)));
+  const sum = (k: "subtotal" | "taxTotal" | "total") => groups.reduce((n, g) => n + (g._sum[k] ?? 0n), 0n);
+  return {
+    title: "Sales by customer", subtitle: span(r), columns: ["Invoices", "Sales", "Tax", "Total"],
+    rows: [
+      ...list.map(({ g, name }) => ({ label: name, cells: [String(g._count), g._sum.subtotal ?? 0n, g._sum.taxTotal ?? 0n, g._sum.total ?? 0n], href: `/sales/customers/${g.customerId}` })),
+      { label: "Total", cells: [String(groups.reduce((n, g) => n + g._count, 0)), sum("subtotal"), sum("taxTotal"), sum("total")], kind: "grand" as const },
+    ],
+    note: "Invoices dated in the period, excluding void ones.",
+  };
+}
+
+async function expensesByVendorReport(c: Company, r: { from: Date; to: Date }): Promise<Report> {
+  const range = { gte: toLedgerDate(r.from), lte: toLedgerDate(r.to) };
+  const [bills, expenses, bank, vendors] = await Promise.all([
+    db.bill.groupBy({ by: ["vendorId"], where: { companyId: c.id, status: "POSTED", date: range }, _sum: { total: true } }),
+    db.expense.groupBy({ by: ["vendorId"], where: { companyId: c.id, status: "POSTED", date: range }, _sum: { total: true } }),
+    db.bankTransaction.findMany({ where: { companyId: c.id, status: "ADDED", amount: { lt: 0 }, date: range, category: { type: "EXPENSE" } }, select: { payee: true, description: true, amount: true } }),
+    db.vendor.findMany({ where: { companyId: c.id }, select: { id: true, displayName: true } }),
+  ]);
+  const by = new Map<string, { label: string; href?: string; cells: [bigint, bigint, bigint] }>();
+  const add = (key: string, label: string, i: 0 | 1 | 2, v: bigint, href?: string) => {
+    const e = by.get(key) ?? { label, href, cells: [0n, 0n, 0n] };
+    e.cells[i] += v; by.set(key, e);
+  };
+  const vname = (id: string | null) => (id ? vendors.find((v) => v.id === id)?.displayName ?? "?" : "No vendor");
+  bills.forEach((b) => add(`v:${b.vendorId}`, vname(b.vendorId), 0, b._sum.total ?? 0n, `/expenses/vendors/${b.vendorId}`));
+  expenses.forEach((e) => add(e.vendorId ? `v:${e.vendorId}` : "none", vname(e.vendorId), 1, e._sum.total ?? 0n, e.vendorId ? `/expenses/vendors/${e.vendorId}` : undefined));
+  bank.forEach((t) => {
+    const name = t.payee || t.description;
+    const v = vendors.find((x) => x.displayName.toLowerCase() === name.toLowerCase());
+    add(v ? `v:${v.id}` : `p:${name.toLowerCase()}`, v?.displayName ?? name, 2, -t.amount, v ? `/expenses/vendors/${v.id}` : undefined);
+  });
+  const list = [...by.values()].sort((a, b) => Number(b.cells[0] + b.cells[1] + b.cells[2] - (a.cells[0] + a.cells[1] + a.cells[2])));
+  const tot = [0, 1, 2].map((i) => list.reduce((n, x) => n + x.cells[i], 0n));
+  return {
+    title: "Expenses by vendor", subtitle: span(r), columns: ["Bills", "Expenses", "Bank lines", "Total"],
+    rows: [
+      ...list.map((x) => ({ label: x.label, href: x.href, cells: [x.cells[0] || null, x.cells[1] || null, x.cells[2] || null, x.cells[0] + x.cells[1] + x.cells[2]] as Cell[] })),
+      { label: "Total", cells: [...tot, tot[0] + tot[1] + tot[2]], kind: "grand" as const },
+    ],
+    note: "Bills and expenses dated in the period (not void), plus bank lines added straight to an expense category, by payee.",
+  };
+}
+
+// ---------------------------------------------------------------- aging
+
+async function agingReport(c: Company, which: "ar" | "ap", today: Date): Promise<Report> {
+  const docs = which === "ar"
+    ? (await receivablesAging(c.id)).map((d) => ({ ...d, party: d.customer, href: `/sales/customers/${d.customer.id}` }))
+    : (await payablesAging(c.id)).map((d) => ({ ...d, party: d.vendor, href: `/expenses/vendors/${d.vendor.id}` }));
+  const by = new Map<string, { label: string; href: string; cells: bigint[] }>();
+  for (const d of docs) {
+    const e = by.get(d.party.id) ?? { label: d.party.displayName, href: d.href, cells: AGING_BUCKETS.map(() => 0n) };
+    e.cells[agingBucket(d.dueDate, today)] += d.total - d.amountPaid;
+    by.set(d.party.id, e);
+  }
+  const list = [...by.values()].sort((a, b) => a.label.localeCompare(b.label));
+  const totals = AGING_BUCKETS.map((_, i) => list.reduce((n, x) => n + x.cells[i], 0n));
+  const sum = (xs: bigint[]) => xs.reduce((n, v) => n + v, 0n);
+  return {
+    title: which === "ar" ? "Receivables aging" : "Payables aging", subtitle: `As of ${formatDate(today)}`, columns: [...AGING_BUCKETS, "Total"],
+    rows: [...list.map((x) => ({ label: x.label, href: x.href, cells: [...x.cells.map((v) => v || null), sum(x.cells)] })), { label: "Total", cells: [...totals, sum(totals)], kind: "grand" as const }],
+  };
+}
+
+// ---------------------------------------------------------------- CSV
+
+export function reportCsv(r: Report, currency: string): string {
+  const esc = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  const cell = (c: Cell) => (c === null ? "" : typeof c === "bigint" ? formatAmount(c, currency).replace(/,/g, "") : c);
+  const lines = [[r.title], [r.subtitle], [], ["", ...r.columns], ...r.rows.map((row) => [(row.indent ? "  " : "") + row.label, ...row.cells.map(cell)])];
+  return "﻿" + lines.map((l) => l.map((x) => esc(String(x))).join(",")).join("\r\n") + "\r\n";
+}
