@@ -11,3 +11,8 @@
   # The Neon username (default "neondb_owner") also appears in Neon's build
   # plugin code, which trips the secret scan. The password is still scanned.
   SECRETS_SCAN_OMIT_KEYS = "PGUSER"
+
+# Netlify's Next.js adapter: turns the build into server functions. Without it
+# the .next folder is uploaded as static files and every page returns 404.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
