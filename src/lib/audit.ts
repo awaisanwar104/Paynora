@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import type { Tx } from "./db";
+import { dispatchAfterResponse, enqueueWebhooks } from "./integrations/webhooks";
 
 export interface Actor {
   userId: string;
@@ -39,4 +40,12 @@ export async function audit(
       after: e.after === undefined ? undefined : toJson(e.after),
     },
   });
+  // Webhooks: queued in this transaction, sent once the request has answered.
+  const queued = await enqueueWebhooks(tx, companyId, e.action, {
+    entityType: e.entityType,
+    entityId: e.entityId,
+    summary: e.summary,
+    object: e.after === undefined ? null : e.after,
+  });
+  if (queued) dispatchAfterResponse(companyId);
 }
