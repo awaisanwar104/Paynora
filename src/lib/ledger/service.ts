@@ -160,7 +160,17 @@ export async function postJournalEntry(
   actor: Actor,
   input: EntryInput & { source?: string },
 ) {
-  return db.$transaction(async (tx) => {
+  return db.$transaction((tx) => postEntryTx(tx, companyId, actor, input));
+}
+
+/** Post inside a caller's transaction (used by invoices, bills and other documents). */
+export async function postEntryTx(
+  tx: Tx,
+  companyId: string,
+  actor: Actor,
+  input: EntryInput & { source?: string },
+) {
+  {
     const ctx = await loadContext(tx, companyId);
     validateEntry(input, { accounts: ctx.accounts, lockDate: ctx.company.lockDate });
     const lines = input.lines.filter((l) => l.debit !== 0n || l.credit !== 0n);
@@ -195,7 +205,7 @@ export async function postJournalEntry(
       after: entry,
     });
     return entry;
-  });
+  }
 }
 
 /**
@@ -209,6 +219,27 @@ export async function reverseJournalEntry(
   opts: { date?: Date; memo?: string } = {},
 ) {
   return db.$transaction(async (tx) => {
+    const e = await tx.journalEntry.findFirst({ where: { id: entryId, companyId }, select: { source: true } });
+    if (e && e.source !== "manual") {
+      throw new LedgerError(`This entry was created by ${articleFor(e.source)} ${e.source}. Void the ${e.source} instead, so the two stay in step.`);
+    }
+    return reverseEntryTx(tx, companyId, actor, entryId, opts);
+  });
+}
+
+function articleFor(word: string) {
+  return /^[aeiou]/i.test(word) ? "an" : "a";
+}
+
+/** Reverse inside a caller's transaction (used when voiding documents). */
+export async function reverseEntryTx(
+  tx: Tx,
+  companyId: string,
+  actor: Actor,
+  entryId: string,
+  opts: { date?: Date; memo?: string } = {},
+) {
+  {
     const original = await tx.journalEntry.findFirst({
       where: { id: entryId, companyId },
       include: { lines: { orderBy: { position: "asc" } }, reversedBy: true },
@@ -253,7 +284,7 @@ export async function reverseJournalEntry(
       after: { status: "REVERSED", reversalId: reversal.id, reversalNumber: number },
     });
     return reversal;
-  });
+  }
 }
 
 // ---------------------------------------------------------------- reporting
