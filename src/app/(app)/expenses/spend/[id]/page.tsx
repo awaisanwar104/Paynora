@@ -15,7 +15,7 @@ export default async function ExpensePage({ params, searchParams }: { params: Pr
   const cur = ctx.company.currency;
   const x = await db.expense.findFirst({
     where: { id, companyId: ctx.company.id },
-    include: { vendor: true, paymentAccount: true, lines: { orderBy: { position: "asc" }, include: { account: { select: { code: true, name: true } } } } },
+    include: { vendor: true, paymentAccount: true, lines: { orderBy: { position: "asc" }, include: { account: { select: { code: true, name: true } } } }, receipts: { select: { id: true, fileName: true } } },
   });
   if (!x) notFound();
   return (
@@ -28,6 +28,9 @@ export default async function ExpensePage({ params, searchParams }: { params: Pr
         <div className="grid content-start gap-6">
           <SpendLines lines={x.lines} total={x.total} currency={cur} />
           {x.memo && <p className="pn-card whitespace-pre-line p-5 text-muted">{x.memo}</p>}
+          {x.receipts.length > 0 && (
+            <p className="text-[14px]">Receipt{x.receipts.length > 1 ? "s" : ""}: {x.receipts.map((r, i) => <span key={r.id}>{i > 0 && ", "}<a className="text-brand-text underline" href={`/api/receipts/${r.id}`} target="_blank" rel="noreferrer">{r.fileName}</a></span>)}</p>
+          )}
           <Link href={`/journal/${x.journalEntryId}`} className="text-[13px] text-brand-text underline">View journal entry</Link>
         </div>
         {ctx.can("ledger.post") && x.status === "POSTED" && <aside><VoidForm id={x.id} action={voidExpenseAction} what="expense" /></aside>}

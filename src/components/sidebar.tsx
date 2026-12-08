@@ -7,7 +7,7 @@ export interface NavItem { href: string; label: string; soon?: string }
 
 export const NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard" },
-  { href: "/banking", label: "Banking", soon: "Part 3" },
+  { href: "/banking", label: "Banking" },
   { href: "/sales", label: "Sales" },
   { href: "/expenses", label: "Expenses" },
   { href: "/reports", label: "Reports" },
