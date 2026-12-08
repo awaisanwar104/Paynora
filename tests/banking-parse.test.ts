@@ -93,8 +93,10 @@ describe("duplicates", () => {
 
 describe("categorizing", () => {
   it("finds the payee under bank noise", () => {
-    expect(payeeKey("POS DEBIT 0412 STARBUCKS #1234 SEATTLE WA")).toBe("starbucks seattle");
-    expect(payeeKey("POS DEBIT starbucks #99 seattle")).toBe("starbucks seattle");
+    expect(payeeKey("POS DEBIT 0412 STARBUCKS #1234 SEATTLE WA")).toBe("starbucks");
+    expect(payeeKey("POS DEBIT starbucks #99 portland")).toBe("starbucks");
+    expect(payeeKey("BP OIL 123")).toBe("oil");
+    expect(payeeKey("ABC CO SUPPLIES")).toBe("abc supplies");
     expect(payeeName("ACH DEBIT GITHUB INC")).toBe("Github");
   });
   it("knows common merchants", () => {

@@ -37,6 +37,22 @@ Calm, precise cloud accounting for small and growing businesses.
 | Posting | Every document posts exactly one journal entry in the same transaction; voiding posts a reversal. Document entries can't be reversed from the journal, so the two never drift apart |
 | Reports | Receivables aging and payables aging (current, 1–30, 31–60, 61–90, over 90 days) |
 
+## Status: Part 3 (banking and reports)
+
+| Area | What works |
+|---|---|
+| Statement import | CSV (any column layout, one amount column or separate in/out, day/month order detected), OFX and QFX. Preview before importing; lines already imported are skipped |
+| Review | Each line waits in For review with a suggested payee and category. Add it (posts one journal entry), match it to a payment, bill payment, expense or transfer already in the books, exclude it, or undo later. Add many at once |
+| Categorisation | Suggestions come from your rules, then from how you categorised that payee before, then from known merchant keywords. Your own pick is never overwritten |
+| Rules | Description contains, money in/out, amount range, one account or all; set the category and payee, optionally add automatically |
+| Reconciliation | Statement date and ending balance, tick cleared lines, live difference; finish only at zero. History, and undo of the latest one |
+| Receipts | Upload JPEG, PNG, WebP, HEIC, GIF or PDF (up to 5 MB); turn one into an expense or attach it to a bank line |
+| Reports | Profit and loss (by month or quarter too), balance sheet, cash flow (checked against the change in cash), general ledger, trial balance, sales by customer, expenses by vendor, AR and AP aging. Every report downloads as CSV, prints to PDF and saves as a custom report with a rolling period |
+
+Not in this part: live bank connections (they need a provider such as Plaid and its keys; statements are
+imported instead), categorisation by an AI model (suggestions are rule- and history-based), and reading
+receipts automatically (vendor, date and amount are typed in).
+
 Still to come in Part 1: two-factor login (TOTP), passkeys and Google sign-in, password reset by email,
 and sending invite emails (invites already work: the person joins automatically when they sign up with
 the invited address).
@@ -78,6 +94,7 @@ npm run build && npm start   # then, in another terminal:
 ```bash
 BASE_URL=http://localhost:3000 npm run test:e2e   # browser walkthrough of the whole Part 1 flow
 BASE_URL=http://localhost:3000 node e2e/sales.cjs  # Part 2: invoice, payment, bill, expense, aging, voids
+BASE_URL=http://localhost:3000 node e2e/banking.cjs  # Part 3: import, review, rules, reconcile, receipts, reports
 ```
 
 ## Project layout
@@ -89,10 +106,13 @@ src/lib/ledger/             validation, posting, reversal, balances, reports, ch
 src/lib/auth.ts             sessions, current company, permission checks
 src/lib/team.ts             company settings, lock date, invites and roles
 src/lib/documents/          invoices, payments, bills, expenses: pure maths (calc.ts) and posting (service.ts)
+src/lib/banking/            statement parsing, suggestions, review, rules, reconciliation
+src/lib/receipts/           receipt storage and expenses from receipts
+src/lib/reports/            report builder, periods, CSV
 src/app/(auth)/             login and sign-up
 src/app/(app)/              the signed-in app (dashboard, sales, expenses, taxes, accounts, journal, reports, audit, settings)
 tests/                      Vitest unit and database tests
-e2e/smoke.cjs, e2e/sales.cjs  Playwright end-to-end walkthroughs
+e2e/*.cjs                   Playwright end-to-end walkthroughs
 ```
 
 ## Deploying to Netlify

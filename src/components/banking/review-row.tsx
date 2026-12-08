@@ -23,6 +23,7 @@ export function ReviewRow({ t, options, action }: { t: ReviewTxn; options: Categ
       <td className="align-top pt-3" colSpan={4}>
         <form action={formAction} className="grid gap-2 md:grid-cols-[minmax(180px,1.2fr)_minmax(140px,.8fr)_minmax(200px,1.2fr)_120px_auto] md:items-start">
           <input type="hidden" name="id" value={t.id} />
+          <input type="hidden" name="op" defaultValue="" />
           <div className="pt-1">
             <p className="font-medium leading-5">{t.description}</p>
             <p className="text-[12px] text-muted">{t.accountName}{t.source && t.categoryAccountId ? ` · ${SOURCE[t.source] ?? ""}` : ""}</p>
@@ -31,14 +32,14 @@ export function ReviewRow({ t, options, action }: { t: ReviewTxn; options: Categ
           <CategorySelect options={options} exclude={t.accountId} name="categoryAccountId" defaultValue={t.categoryAccountId} aria-label={`Category for ${t.description}`} />
           <p className={`pt-2 text-right font-semibold tabular-nums ${amount > 0n ? "text-success" : ""}`}>{formatAmount(amount, t.currency, { symbol: true })}</p>
           <div className="flex flex-wrap justify-end gap-1">
-            <button name="op" value="add" className="pn-btn pn-btn-primary pn-btn-sm" disabled={pending}>Add</button>
-            <button name="op" value="exclude" className="pn-btn pn-btn-ghost pn-btn-sm" disabled={pending}>Exclude</button>
+            <button onClick={(e) => { (e.currentTarget.form!.elements.namedItem("op") as HTMLInputElement).value = "add"; }} className="pn-btn pn-btn-primary pn-btn-sm" disabled={pending}>Add</button>
+            <button onClick={(e) => { (e.currentTarget.form!.elements.namedItem("op") as HTMLInputElement).value = "exclude"; }} className="pn-btn pn-btn-ghost pn-btn-sm" disabled={pending}>Exclude</button>
           </div>
           {t.matches.length > 0 && (
             <div className="md:col-span-5 flex flex-wrap items-center gap-2 rounded-md bg-brand-soft px-3 py-2 text-[13px]">
               <span className="font-medium text-brand-text">Already in your books?</span>
               {t.matches.slice(0, 3).map((m) => (
-                <button key={m.entryId} name="op" value="match" onClick={(e) => { (e.currentTarget.form!.elements.namedItem("entryId") as HTMLInputElement).value = m.entryId; }} className="pn-btn pn-btn-secondary pn-btn-sm" disabled={pending}>
+                <button key={m.entryId} onClick={(e) => { const f = e.currentTarget.form!; (f.elements.namedItem("entryId") as HTMLInputElement).value = m.entryId; (f.elements.namedItem("op") as HTMLInputElement).value = "match"; }} className="pn-btn pn-btn-secondary pn-btn-sm" disabled={pending}>
                   Match: {m.label}
                 </button>
               ))}
@@ -57,7 +58,8 @@ export function UndoButton({ id, action }: { id: string; action: (s: FormState, 
   return (
     <form action={formAction} className="inline">
       <input type="hidden" name="id" value={id} />
-      <button name="op" value="undo" className="pn-btn pn-btn-ghost pn-btn-sm" disabled={pending}>Undo</button>
+      <input type="hidden" name="op" value="undo" />
+      <button className="pn-btn pn-btn-ghost pn-btn-sm" disabled={pending}>Undo</button>
       {state?.error && <span className="ml-2 text-[12px] text-danger">{state.error}</span>}
     </form>
   );
