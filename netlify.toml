@@ -1,0 +1,18 @@
+# Netlify builds the Next.js app. The Neon database is configured in the Netlify
+# UI either as DATABASE_URL or as PGHOST/PGUSER/PGPASSWORD/PGDATABASE. Migrations run before the
+# build. Deploy previews share the same database for now, so never put an
+# experimental migration on a branch with an open PR.
+[build]
+  command = "node scripts/database-url.mjs npx prisma migrate deploy && npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # The Neon username (default "neondb_owner") also appears in Neon's build
+  # plugin code, which trips the secret scan. The password is still scanned.
+  SECRETS_SCAN_OMIT_KEYS = "PGUSER"
+
+# Netlify's Next.js adapter: turns the build into server functions. Without it
+# the .next folder is uploaded as static files and every page returns 404.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
