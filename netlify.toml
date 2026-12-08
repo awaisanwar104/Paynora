@@ -8,3 +8,6 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # The Neon username (default "neondb_owner") also appears in Neon's build
+  # plugin code, which trips the secret scan. The password is still scanned.
+  SECRETS_SCAN_OMIT_KEYS = "PGUSER"
