@@ -84,5 +84,5 @@ e2e/smoke.cjs               Playwright end-to-end walkthrough
 The site runs on Netlify, with Postgres hosted on [Neon](https://neon.tech).
 
 1. Create a free Neon project.
-2. In Netlify, open Project configuration → Environment variables and add `DATABASE_URL`. Use Neon's **direct** connection string (not the pooled one), and mark it as secret.
+2. In Netlify (Project configuration → Environment variables), set either `DATABASE_URL` to Neon's **direct** connection string (not the pooled one), or `PGHOST`, `PGUSER`, `PGPASSWORD` and `PGDATABASE`. Mark the password as secret. `scripts/database-url.mjs` builds the URL from the `PG*` variables when `DATABASE_URL` is not set.
 3. Every Netlify build runs `prisma migrate deploy` before `next build`, so the schema and the ledger balance triggers are applied automatically. Deploy previews currently share the same database.

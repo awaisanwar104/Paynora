@@ -1,9 +1,9 @@
-# Netlify builds the Next.js app. DATABASE_URL (a Neon Postgres URL) is set in
-# the Netlify UI as a secret environment variable. Migrations run before the
+# Netlify builds the Next.js app. The Neon database is configured in the Netlify
+# UI either as DATABASE_URL or as PGHOST/PGUSER/PGPASSWORD/PGDATABASE. Migrations run before the
 # build. Deploy previews share the same database for now, so never put an
 # experimental migration on a branch with an open PR.
 [build]
-  command = "npx prisma migrate deploy && npm run build"
+  command = "node scripts/database-url.mjs npx prisma migrate deploy && npm run build"
   publish = ".next"
 
 [build.environment]
