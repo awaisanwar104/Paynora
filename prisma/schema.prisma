@@ -41,20 +41,20 @@ enum Role {
 }
 
 model Company {
-  id                   String         @id @default(cuid())
+  id                   String            @id @default(cuid())
   name                 String
   legalName            String?
   industry             String?
-  currency             String         @default("USD") // ISO-4217
-  fiscalYearStartMonth Int            @default(1) // 1-12
+  currency             String            @default("USD") // ISO-4217
+  fiscalYearStartMonth Int               @default(1) // 1-12
   taxId                String?
-  country              String         @default("US")
-  lockDate             DateTime?      @db.Date // no postings on or before this date
-  nextEntryNumber      Int            @default(1)
-  nextInvoiceNumber    Int            @default(1001)
-  invoicePrefix        String         @default("INV-")
-  defaultTerms         Int            @default(30) // days until an invoice is due
-  createdAt            DateTime       @default(now())
+  country              String            @default("US")
+  lockDate             DateTime?         @db.Date // no postings on or before this date
+  nextEntryNumber      Int               @default(1)
+  nextInvoiceNumber    Int               @default(1001)
+  invoicePrefix        String            @default("INV-")
+  defaultTerms         Int               @default(30) // days until an invoice is due
+  createdAt            DateTime          @default(now())
   memberships          Membership[]
   invites              Invite[]
   accounts             Account[]
@@ -69,6 +69,12 @@ model Company {
   bills                Bill[]
   billPayments         BillPayment[]
   expenses             Expense[]
+  bankTransactions     BankTransaction[]
+  bankImports          BankImport[]
+  bankRules            BankRule[]
+  receipts             Receipt[]
+  reconciliations      Reconciliation[]
+  savedReports         SavedReport[]
 }
 
 model Membership {
@@ -105,30 +111,36 @@ enum AccountType {
 }
 
 model Account {
-  id            String        @id @default(cuid())
-  companyId     String
-  code          String
-  name          String
-  type          AccountType
-  detailType    String // e.g. "Bank", "Accounts receivable", "Cost of sales"
-  description   String?
-  parentId      String?
-  isActive      Boolean       @default(true)
-  isSystem      Boolean       @default(false) // e.g. Retained earnings; cannot be deleted
-  createdAt     DateTime      @default(now())
-  company       Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  parent        Account?      @relation("SubAccounts", fields: [parentId], references: [id])
-  children      Account[]     @relation("SubAccounts")
-  lines         JournalLine[]
-  itemsIncome   Item[]        @relation("ItemIncome")
-  itemsExpense  Item[]        @relation("ItemExpense")
-  taxRates      TaxRate[]
-  invoiceLines  InvoiceLine[]
-  billLines     BillLine[]
-  expenseLines  ExpenseLine[]
-  depositsTo    Payment[]
-  paidFromBills BillPayment[]
-  paidFromExp   Expense[]
+  id              String            @id @default(cuid())
+  companyId       String
+  code            String
+  name            String
+  type            AccountType
+  detailType      String // e.g. "Bank", "Accounts receivable", "Cost of sales"
+  description     String?
+  parentId        String?
+  isActive        Boolean           @default(true)
+  isSystem        Boolean           @default(false) // e.g. Retained earnings; cannot be deleted
+  createdAt       DateTime          @default(now())
+  company         Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  parent          Account?          @relation("SubAccounts", fields: [parentId], references: [id])
+  children        Account[]         @relation("SubAccounts")
+  lines           JournalLine[]
+  itemsIncome     Item[]            @relation("ItemIncome")
+  itemsExpense    Item[]            @relation("ItemExpense")
+  taxRates        TaxRate[]
+  invoiceLines    InvoiceLine[]
+  billLines       BillLine[]
+  expenseLines    ExpenseLine[]
+  depositsTo      Payment[]
+  paidFromBills   BillPayment[]
+  paidFromExp     Expense[]
+  bankTxns        BankTransaction[] @relation("BankTxnAccount")
+  categorized     BankTransaction[] @relation("BankTxnCategory")
+  bankImports     BankImport[]
+  rulesFor        BankRule[]        @relation("RuleBank")
+  rulesCategory   BankRule[]        @relation("RuleCategory")
+  reconciliations Reconciliation[]
 
   @@unique([companyId, code])
   @@index([companyId, type])
@@ -161,15 +173,16 @@ model JournalEntry {
 }
 
 model JournalLine {
-  id          String       @id @default(cuid())
+  id          String          @id @default(cuid())
   entryId     String
   accountId   String
   description String?
-  debit       BigInt       @default(0) // minor units
-  credit      BigInt       @default(0) // minor units
+  debit       BigInt          @default(0) // minor units
+  credit      BigInt          @default(0) // minor units
   position    Int
-  entry       JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
-  account     Account      @relation(fields: [accountId], references: [id])
+  entry       JournalEntry    @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  account     Account         @relation(fields: [accountId], references: [id])
+  cleared     ReconciledLine?
 
   @@index([accountId])
   @@index([entryId])
@@ -445,6 +458,7 @@ model Expense {
   vendor           Vendor?       @relation(fields: [vendorId], references: [id])
   paymentAccount   Account       @relation(fields: [paymentAccountId], references: [id])
   lines            ExpenseLine[]
+  receipts         Receipt[]
 
   @@index([companyId, date])
 }
@@ -460,4 +474,174 @@ model ExpenseLine {
   account     Account @relation(fields: [accountId], references: [id])
 
   @@index([expenseId])
+}
+
+// ---------------------------------------------------------------- Part 3: banking
+
+enum BankTxnStatus {
+  FOR_REVIEW
+  ADDED // posted as a new journal entry from the bank line
+  MATCHED // linked to an entry that already existed (e.g. a received payment)
+  EXCLUDED
+}
+
+/**
+ * One statement file brought in for a bank or card account.
+ */
+model BankImport {
+  id           String            @id @default(cuid())
+  companyId    String
+  accountId    String
+  fileName     String
+  format       String // csv | ofx
+  rowCount     Int
+  added        Int
+  duplicates   Int
+  createdById  String
+  createdAt    DateTime          @default(now())
+  company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account      Account           @relation(fields: [accountId], references: [id])
+  transactions BankTransaction[]
+
+  @@index([companyId, createdAt])
+}
+
+/**
+ * A line from a bank or card statement. amount is signed from the business's side:
+ * positive = money into the account (or a card payment/refund), negative = money out (or a card charge).
+ */
+model BankTransaction {
+  id                String        @id @default(cuid())
+  companyId         String
+  accountId         String
+  importId          String?
+  date              DateTime      @db.Date
+  description       String
+  amount            BigInt
+  fitId             String? // the bank's own id (OFX), when given
+  fingerprint       String // for skipping duplicates between overlapping files
+  status            BankTxnStatus @default(FOR_REVIEW)
+  categoryAccountId String? // chosen or suggested category
+  payee             String?
+  memo              String?
+  suggestionSource  String? // rule | history | keyword
+  ruleId            String?
+  journalEntryId    String?
+  createdAt         DateTime      @default(now())
+  company           Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account           Account       @relation("BankTxnAccount", fields: [accountId], references: [id])
+  category          Account?      @relation("BankTxnCategory", fields: [categoryAccountId], references: [id])
+  import            BankImport?   @relation(fields: [importId], references: [id], onDelete: SetNull)
+  rule              BankRule?     @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  receipts          Receipt[]
+
+  @@unique([accountId, fingerprint])
+  @@index([companyId, status, date])
+  @@index([journalEntryId])
+}
+
+enum RuleDirection {
+  ANY
+  IN
+  OUT
+}
+
+/**
+ * "When a bank line's description contains X, categorize it as Y."
+ */
+model BankRule {
+  id                String            @id @default(cuid())
+  companyId         String
+  name              String
+  priority          Int               @default(100) // lower runs first
+  bankAccountId     String? // null = every bank and card account
+  direction         RuleDirection     @default(ANY)
+  contains          String // case-insensitive text to look for in the description
+  amountMin         BigInt?
+  amountMax         BigInt?
+  categoryAccountId String
+  payee             String?
+  autoAdd           Boolean           @default(false) // post without review
+  isActive          Boolean           @default(true)
+  createdAt         DateTime          @default(now())
+  company           Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  bankAccount       Account?          @relation("RuleBank", fields: [bankAccountId], references: [id])
+  category          Account           @relation("RuleCategory", fields: [categoryAccountId], references: [id])
+  transactions      BankTransaction[]
+
+  @@index([companyId, priority])
+}
+
+/**
+ * An uploaded receipt or bill image, kept with the books.
+ */
+model Receipt {
+  id                String           @id @default(cuid())
+  companyId         String
+  fileName          String
+  mimeType          String
+  size              Int
+  data              Bytes
+  vendorName        String?
+  date              DateTime?        @db.Date
+  amount            BigInt?
+  note              String?
+  expenseId         String?
+  bankTransactionId String?
+  uploadedById      String
+  createdAt         DateTime         @default(now())
+  company           Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  expense           Expense?         @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  bankTransaction   BankTransaction? @relation(fields: [bankTransactionId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, createdAt])
+}
+
+/**
+ * A finished reconciliation: the ticked lines agree with the bank statement's ending balance.
+ */
+model Reconciliation {
+  id               String           @id @default(cuid())
+  companyId        String
+  accountId        String
+  statementDate    DateTime         @db.Date
+  statementBalance BigInt
+  beginningBalance BigInt
+  clearedTotal     BigInt
+  createdById      String
+  createdByName    String
+  createdAt        DateTime         @default(now())
+  company          Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account          Account          @relation(fields: [accountId], references: [id])
+  lines            ReconciledLine[]
+
+  @@index([accountId, statementDate])
+}
+
+/**
+ * Marks a journal line as cleared. Kept apart from JournalLine, which is never edited after posting.
+ */
+model ReconciledLine {
+  journalLineId    String         @id
+  reconciliationId String
+  line             JournalLine    @relation(fields: [journalLineId], references: [id], onDelete: Cascade)
+  reconciliation   Reconciliation @relation(fields: [reconciliationId], references: [id], onDelete: Cascade)
+
+  @@index([reconciliationId])
+}
+
+/**
+ * A report with its settings, saved under a name.
+ */
+model SavedReport {
+  id          String   @id @default(cuid())
+  companyId   String
+  name        String
+  kind        String
+  params      Json
+  createdById String
+  createdAt   DateTime @default(now())
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
 }

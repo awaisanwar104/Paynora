@@ -220,6 +220,9 @@ export async function reverseJournalEntry(
 ) {
   return db.$transaction(async (tx) => {
     const e = await tx.journalEntry.findFirst({ where: { id: entryId, companyId }, select: { source: true } });
+    if (e && e.source === "bank") {
+      throw new LedgerError("This entry came from a bank line. Undo it in Banking instead, so the two stay in step.");
+    }
     if (e && e.source !== "manual") {
       throw new LedgerError(`This entry was created by ${articleFor(e.source)} ${e.source}. Void the ${e.source} instead, so the two stay in step.`);
     }
