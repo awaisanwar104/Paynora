@@ -35,7 +35,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     .reduce((s, b) => s + b.balance, 0n);
   const receivable = balances.find((b) => b.detailType === "Accounts receivable")?.balance ?? 0n;
   const payable = balances.find((b) => b.detailType === "Accounts payable")?.balance ?? 0n;
-  const maxAbs = months.reduce((m, x) => (abs(x.income) > m ? abs(x.income) : abs(x.expense) > m ? abs(x.expense) : m), 1n);
+  const maxAbs = months.reduce((m, x) => [m, abs(x.income), abs(x.expense)].reduce((a, b) => (b > a ? b : a)), 1n);
 
   return (
     <>
@@ -136,7 +136,7 @@ function GetStarted({ canPost, compact }: { canPost: boolean; compact?: boolean 
 }
 
 const abs = (x: bigint) => (x < 0n ? -x : x);
-const pct = (x: bigint, max: bigint) => Math.max(2, Number((abs(x) * 100n) / max));
+const pct = (x: bigint, max: bigint) => Math.min(100, Math.max(2, Number((abs(x) * 100n) / max)));
 
 async function monthlyNet(companyId: string) {
   const now = new Date();

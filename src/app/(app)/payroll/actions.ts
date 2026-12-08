@@ -99,7 +99,6 @@ export const saveItemAction = keepValues(async function saveItemAction(_: FormSt
 });
 
 const runPayload = z.object({
-  op: z.enum(["preview", "run"]),
   periodStart: z.string(),
   periodEnd: z.string(),
   payDate: z.string(),
@@ -108,6 +107,7 @@ const runPayload = z.object({
 });
 
 export type PreviewState = (NonNullable<FormState> & {
+  previewedFor?: string;
   preview?: { rows: { employeeId: string; name: string; hours: string | null; gross: string; taxes: string; deductions: string; employer: string; net: string }[]; totals: Record<string, string> };
 }) | undefined;
 
@@ -117,6 +117,8 @@ export async function payRunAction(_: PreviewState, form: FormData): Promise<Pre
   const m = (v: bigint) => formatAmount(v, cur, { symbol: true });
   let id: string;
   try {
+    const op = String(form.get("op"));
+    if (op !== "preview" && op !== "run") throw new LedgerError("Something went wrong reading the form. Reload and try again.");
     const p = readPayload(form, runPayload);
     const input = {
       periodStart: requireDate(p.periodStart, "period start"),
@@ -126,9 +128,10 @@ export async function payRunAction(_: PreviewState, form: FormData): Promise<Pre
       lines: p.lines.filter((l) => l.include).map((l) => ({ employeeId: l.employeeId, hours: l.hours.trim() ? quantityOf(l.hours, "Hours") : null })),
     };
     if (input.lines.length === 0) throw new LedgerError("Tick at least one employee to pay.");
-    if (p.op === "preview") {
+    if (op === "preview") {
       const r = await previewPayRun(ctx.company.id, input);
       return {
+        previewedFor: String(form.get("payload")),
         preview: {
           rows: r.stubs.map((s) => ({ employeeId: s.employeeId, name: s.name, hours: s.hours === null ? null : formatQuantity(s.hours), gross: m(s.gross), taxes: m(s.employeeTaxes), deductions: m(s.deductions), employer: m(s.employerTaxes), net: m(s.net) })),
           totals: { gross: m(r.totals.gross), taxes: m(r.totals.employeeTaxes), deductions: m(r.totals.deductions), employer: m(r.totals.employerTaxes), net: m(r.totals.net), cost: m(r.totals.gross + r.totals.employerTaxes) },

@@ -184,18 +184,18 @@ export function PayRunForm({ employees, payFrom, defaults }: { employees: Emp[];
   const [payDate, setPayDate] = useState(defaults.payDate);
   const [payFromAccountId, setPayFrom] = useState(defaults.payFromAccountId);
   const [lines, setLines] = useState(employees.map((e) => ({ employeeId: e.id, include: true, hours: e.defaultHours })));
-  const [previewed, setPreviewed] = useState("");
   const payload = JSON.stringify({ periodStart, periodEnd, payDate, payFromAccountId, lines });
-  const preview = state?.preview && previewed === payload ? state.preview : null;
+  // A preview only counts while the form still matches what was previewed.
+  const preview = state?.preview && state.previewedFor === payload ? state.preview : null;
   const setLine = (id: string, patch: Partial<(typeof lines)[number]>) => setLines((ls) => ls.map((l) => (l.employeeId === id ? { ...l, ...patch } : l)));
+  // No state change here: a re-render before submit would reset the hidden field.
   const setOp = (e: React.MouseEvent<HTMLButtonElement>, op: string) => {
-    const form = e.currentTarget.form!;
-    (form.elements.namedItem("payload") as HTMLInputElement).value = JSON.stringify({ op, periodStart, periodEnd, payDate, payFromAccountId, lines });
-    if (op === "preview") setPreviewed(payload);
+    (e.currentTarget.form!.elements.namedItem("op") as HTMLInputElement).value = op;
   };
   return (
     <form action={action} className="grid gap-6">
-      <input type="hidden" name="payload" defaultValue="" />
+      <input type="hidden" name="op" defaultValue="" />
+      <input type="hidden" name="payload" value={payload} />
       <FormMessage state={state} />
       <section className="pn-card grid gap-5 p-6 md:grid-cols-4">
         <div>
