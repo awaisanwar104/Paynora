@@ -155,10 +155,17 @@ async function nextNumber(tx: Tx, companyId: string): Promise<number> {
   return c.nextEntryNumber - 1;
 }
 
+export interface Tags {
+  classId?: string | null;
+  locationId?: string | null;
+}
+
+type PostInput = EntryInput & { source?: string; tags?: Tags };
+
 export async function postJournalEntry(
   companyId: string,
   actor: Actor,
-  input: EntryInput & { source?: string },
+  input: PostInput,
 ) {
   return db.$transaction((tx) => postEntryTx(tx, companyId, actor, input));
 }
@@ -168,11 +175,12 @@ export async function postEntryTx(
   tx: Tx,
   companyId: string,
   actor: Actor,
-  input: EntryInput & { source?: string },
+  input: PostInput,
 ) {
   {
     const ctx = await loadContext(tx, companyId);
     validateEntry(input, { accounts: ctx.accounts, lockDate: ctx.company.lockDate });
+    await assertTags(tx, companyId, [input.tags ?? {}, ...input.lines]);
     const lines = input.lines.filter((l) => l.debit !== 0n || l.credit !== 0n);
     const number = await nextNumber(tx, companyId);
     const entry = await tx.journalEntry.create({
@@ -190,6 +198,8 @@ export async function postEntryTx(
             debit: l.debit,
             credit: l.credit,
             description: l.description || null,
+            classId: l.classId ?? input.tags?.classId ?? null,
+            locationId: l.locationId ?? input.tags?.locationId ?? null,
             position: i,
           })),
         },
@@ -262,6 +272,8 @@ export async function reverseEntryTx(
       debit: l.credit,
       credit: l.debit,
       description: l.description,
+      classId: l.classId,
+      locationId: l.locationId,
     }));
     // Reversals may hit accounts that were since made inactive; allow that.
     const accounts = new Map([...ctx.accounts].map(([k, v]) => [k, { ...v, isActive: true }]));
@@ -293,6 +305,24 @@ export async function reverseEntryTx(
   }
 }
 
+/** Classes and locations used on an entry must belong to the company and be active. */
+export async function assertTags(tx: Tx, companyId: string, tagged: Tags[]) {
+  const classIds = [...new Set(tagged.map((t) => t.classId).filter((x): x is string => !!x))];
+  const locationIds = [...new Set(tagged.map((t) => t.locationId).filter((x): x is string => !!x))];
+  if (classIds.length) {
+    const found = await tx.trackingClass.findMany({ where: { companyId, id: { in: classIds } } });
+    if (found.length !== classIds.length) throw new LedgerError("That class doesn't exist.");
+    const off = found.find((c) => !c.isActive);
+    if (off) throw new LedgerError(`The class ${off.name} is inactive.`);
+  }
+  if (locationIds.length) {
+    const found = await tx.location.findMany({ where: { companyId, id: { in: locationIds } } });
+    if (found.length !== locationIds.length) throw new LedgerError("That location doesn't exist.");
+    const off = found.find((c) => !c.isActive);
+    if (off) throw new LedgerError(`The location ${off.name} is inactive.`);
+  }
+}
+
 // ---------------------------------------------------------------- reporting
 
 export interface AccountBalance {
@@ -312,6 +342,7 @@ export interface AccountBalance {
 export async function accountBalances(
   companyId: string,
   range: { from?: Date; to?: Date } = {},
+  filter: { classId?: string | null; locationId?: string | null } = {},
 ): Promise<AccountBalance[]> {
   const dateFilter: Prisma.DateTimeFilter = {};
   if (range.from) dateFilter.gte = toLedgerDate(range.from);
@@ -320,7 +351,12 @@ export async function accountBalances(
     db.account.findMany({ where: { companyId }, orderBy: { code: "asc" } }),
     db.journalLine.groupBy({
       by: ["accountId"],
-      where: { entry: { companyId, ...(range.from || range.to ? { date: dateFilter } : {}) } },
+      where: {
+        entry: { companyId, ...(range.from || range.to ? { date: dateFilter } : {}) },
+        // A filter value of "none" means untagged lines.
+        ...(filter.classId ? { classId: filter.classId === "none" ? null : filter.classId } : {}),
+        ...(filter.locationId ? { locationId: filter.locationId === "none" ? null : filter.locationId } : {}),
+      },
       _sum: { debit: true, credit: true },
     }),
   ]);
