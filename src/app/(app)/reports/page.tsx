@@ -10,10 +10,12 @@ export const metadata = { title: "Reports" };
 
 const GROUPS: { title: string; kinds: ReportKind[] }[] = [
   { title: "Financial statements", kinds: ["profit-and-loss", "balance-sheet", "cash-flow"] },
-  { title: "Who owes what", kinds: ["ar-aging", "ap-aging"] },
-  { title: "Sales and spending", kinds: ["sales-by-customer", "expenses-by-vendor"] },
+  { title: "Classes, locations and budgets", kinds: ["pl-by-class", "pl-by-location", "budget-vs-actual"] },
+  { title: "Who owes what", kinds: ["ar-aging", "ap-aging", "open-invoices", "unpaid-bills", "customer-balances", "vendor-balances"] },
+  { title: "Sales and spending", kinds: ["sales-by-customer", "sales-by-item", "estimates", "expenses-by-vendor", "open-purchase-orders"] },
+  { title: "Stock, assets and mileage", kinds: ["inventory-valuation", "fixed-asset-register", "mileage-log"] },
   { title: "Projects and payroll", kinds: ["project-profitability", "payroll-summary"] },
-  { title: "For your accountant", kinds: ["general-ledger", "trial-balance"] },
+  { title: "For your accountant", kinds: ["general-ledger", "trial-balance", "transaction-list"] },
 ];
 
 export default async function ReportsPage() {

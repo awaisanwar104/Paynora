@@ -16,7 +16,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       ...(sp.inactive ? {} : { isActive: true }),
       ...(q ? { OR: [{ displayName: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }, { companyName: { contains: q, mode: "insensitive" } }] } : {}),
     },
-    include: { invoices: { where: { status: "POSTED" }, select: { total: true, amountPaid: true } } },
+    include: { invoices: { where: { status: "POSTED" }, select: { homeTotal: true, homePaid: true } } },
     orderBy: { displayName: "asc" },
   });
   return (
@@ -48,7 +48,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                   </td>
                   <td className="text-muted">{c.email}</td>
                   <td className="text-muted">{c.phone}</td>
-                  <td className="pn-num"><Money minor={c.invoices.reduce((s, i) => s + i.total - i.amountPaid, 0n)} currency={cur} /></td>
+                  <td className="pn-num"><Money minor={c.invoices.reduce((s, i) => s + i.homeTotal - i.homePaid, 0n)} currency={cur} /></td>
                 </tr>
               ))}
             </tbody>

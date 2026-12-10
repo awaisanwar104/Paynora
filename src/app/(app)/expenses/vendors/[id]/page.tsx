@@ -12,12 +12,12 @@ import { saveVendorAction } from "../../actions";
 export default async function VendorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await requirePermission("ledger.view");
-  const cur = ctx.company.currency;
   const v = await db.vendor.findFirst({
     where: { id, companyId: ctx.company.id },
     include: { bills: { orderBy: { date: "desc" }, take: 100 }, expenses: { orderBy: { date: "desc" }, take: 50 } },
   });
   if (!v) notFound();
+  const cur = v.currency ?? ctx.company.currency;
   const today = new Date();
   const owed = v.bills.filter((b) => b.status === "POSTED").reduce((s, b) => s + b.total - b.amountPaid, 0n);
   const canPost = ctx.can("ledger.post");
@@ -81,8 +81,8 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
         {canPost && (
           <section className="pn-card content-start p-6">
             <h2 className="mb-4 text-[16px]">Details</h2>
-            <ContactForm action={saveVendorAction} kind="vendor" defaultTerms={ctx.company.defaultTerms} submitLabel="Save changes"
-              contact={{ id: v.id, displayName: v.displayName, companyName: v.companyName, email: v.email, phone: v.phone, address: v.address, terms: v.terms, notes: v.notes, isActive: v.isActive }} />
+            <ContactForm action={saveVendorAction} kind="vendor" defaultTerms={ctx.company.defaultTerms} submitLabel="Save changes" home={ctx.company.currency} currencyLocked={v.bills.length > 0}
+              contact={{ id: v.id, displayName: v.displayName, companyName: v.companyName, email: v.email, phone: v.phone, address: v.address, terms: v.terms, notes: v.notes, currency: v.currency, isActive: v.isActive }} />
           </section>
         )}
       </div>

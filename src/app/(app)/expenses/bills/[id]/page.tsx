@@ -9,16 +9,20 @@ import { StatusBadge } from "@/components/docs/status";
 import { VoidForm } from "@/components/docs/void-form";
 import { SpendLines } from "@/components/docs/spend-detail";
 import { voidBillAction } from "../../actions";
+import { formatFxRate } from "@/lib/fx";
 
 export default async function BillPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; voided?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const ctx = await requirePermission("ledger.view");
-  const cur = ctx.company.currency;
   const b = await db.bill.findFirst({
     where: { id, companyId: ctx.company.id },
-    include: { vendor: true, lines: { orderBy: { position: "asc" }, include: { account: { select: { code: true, name: true } } } }, applications: { include: { billPayment: { select: { id: true, date: true, status: true } } } } },
+    include: { vendor: true, lines: { orderBy: { position: "asc" }, include: { account: { select: { code: true, name: true } }, item: { select: { name: true } } } }, applications: { include: { billPayment: { select: { id: true, date: true, status: true } } } } },
   });
   if (!b) notFound();
+  const cur = b.currency;
+  const home = ctx.company.currency;
+  const credits = await db.vendorCreditApplication.findMany({ where: { billId: b.id }, include: { credit: { select: { id: true, reference: true } } } });
+  const po = await db.purchaseOrder.findFirst({ where: { billId: b.id }, select: { id: true, number: true } });
   const state = docState(b, new Date());
   const canPost = ctx.can("ledger.post");
   const payments = b.applications.filter((a) => a.billPayment.status === "POSTED");
@@ -40,6 +44,8 @@ export default async function BillPage({ params, searchParams }: { params: Promi
             <Fact label="Total"><Money minor={b.total} currency={cur} /></Fact>
             <Fact label="Still owed">{b.status === "VOID" ? "—" : <Money minor={b.total - b.amountPaid} currency={cur} />}</Fact>
           </section>
+          {cur !== home && <p className="pn-card p-4 text-[13px] text-muted">In {cur}, posted at 1 {cur} = {formatFxRate(b.fxRate)} {home}: <Money minor={b.homeTotal} currency={home} /> owed in your books.</p>}
+          {po && <p className="text-[13px] text-muted">From <Link className="text-brand-text underline" href={`/expenses/purchase-orders/${po.id}`}>purchase order {po.number}</Link>.</p>}
           <SpendLines lines={b.lines} total={b.total} currency={cur} />
           {b.memo && <p className="pn-card whitespace-pre-line p-5 text-muted">{b.memo}</p>}
         </div>
@@ -56,11 +62,16 @@ export default async function BillPage({ params, searchParams }: { params: Promi
                 ))}
               </ul>
             )}
+            {credits.length > 0 && (
+              <ul className="mt-3 grid gap-2 border-t border-line pt-3 text-[14px]">
+                {credits.map((a) => <li key={a.id} className="flex justify-between gap-3"><Link className="text-brand-text hover:underline" href={`/expenses/credits/${a.credit.id}`}>Vendor credit{a.credit.reference ? ` ${a.credit.reference}` : ""}</Link><Money minor={a.amount} currency={cur} /></li>)}
+              </ul>
+            )}
             <Link href={`/journal/${b.journalEntryId}`} className="mt-4 inline-block text-[13px] text-brand-text underline">View journal entry</Link>
           </section>
           {canPost && b.status === "POSTED" && (
             b.amountPaid > 0n
-              ? <p className="pn-card p-5 text-[13px] text-muted">To void this bill, first void the payments applied to it.</p>
+              ? <p className="pn-card p-5 text-[13px] text-muted">To void this bill, first void the payments and remove the credits applied to it.</p>
               : <VoidForm id={b.id} action={voidBillAction} what="bill" />
           )}
         </aside>

@@ -25,6 +25,7 @@ const toOpen = (cur: string) => (d: { id: string; label: string; date: Date; due
 });
 
 export async function openInvoices(companyId: string, customerId: string, cur: string) {
+  // cur is the customer's currency: every one of their invoices is in it.
   const rows = await db.invoice.findMany({ where: { companyId, customerId, status: "POSTED" }, orderBy: [{ dueDate: "asc" }, { number: "asc" }] });
   return rows.filter((r) => r.amountPaid < r.total).map((r) => toOpen(cur)({ ...r, label: r.number }));
 }

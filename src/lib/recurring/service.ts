@@ -37,7 +37,7 @@ export const billPayloadSchema = z.object({
 export const journalPayloadSchema = z.object({
   memo: z.string().max(500).default(""),
   reference: z.string().max(60).default(""),
-  lines: z.array(z.object({ accountId: z.string().min(1, "Choose an account."), debit: big, credit: big, description: z.string().max(300).default("") })).min(2).max(100),
+  lines: z.array(z.object({ accountId: z.string().min(1, "Choose an account."), debit: big, credit: big, description: z.string().max(300).default(""), classId: z.string().default(""), locationId: z.string().default("") })).min(2).max(100),
 });
 
 export type InvoicePayload = z.infer<typeof invoicePayloadSchema>;
@@ -157,7 +157,7 @@ async function createOccurrence(companyId: string, actor: Actor, t: { id: string
     const x = p as JournalPayload;
     return (await postEntryTx(tx, companyId, actor, {
       date, memo: x.memo || `Recurring: ${t.name}`, reference: x.reference || null,
-      lines: x.lines.map((l) => ({ accountId: l.accountId, debit: BigInt(l.debit), credit: BigInt(l.credit), description: l.description || null })),
+      lines: x.lines.map((l) => ({ accountId: l.accountId, debit: BigInt(l.debit), credit: BigInt(l.credit), description: l.description || null, classId: l.classId || null, locationId: l.locationId || null })),
     })).id;
   });
 }

@@ -36,8 +36,9 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const unpaid = rows.filter((r) => ["OPEN", "PARTIAL", "OVERDUE"].includes(r.state));
   const overdue = rows.filter((r) => r.state === "OVERDUE");
   const due = (r: { total: bigint; amountPaid: bigint }) => r.total - r.amountPaid;
+  const homeDue = (r: { homeTotal: bigint; homePaid: bigint }) => r.homeTotal - r.homePaid;
   const since = new Date(Date.now() - 30 * 86_400_000);
-  const paid30 = await db.payment.aggregate({ where: { companyId: ctx.company.id, status: "POSTED", date: { gte: since } }, _sum: { amount: true } });
+  const paid30 = await db.payment.aggregate({ where: { companyId: ctx.company.id, status: "POSTED", date: { gte: since } }, _sum: { homeAmount: true } });
 
   return (
     <>
@@ -52,9 +53,9 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         )}
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <Summary label="Unpaid" value={unpaid.reduce((s, r) => s + due(r), 0n)} cur={cur} note={`${unpaid.length} invoice${unpaid.length === 1 ? "" : "s"}`} />
-        <Summary label="Overdue" value={overdue.reduce((s, r) => s + due(r), 0n)} cur={cur} note={`${overdue.length} invoice${overdue.length === 1 ? "" : "s"}`} danger={overdue.length > 0} />
-        <Summary label="Paid in the last 30 days" value={paid30._sum.amount ?? 0n} cur={cur} note="Customer payments received" />
+        <Summary label="Unpaid" value={unpaid.reduce((s, r) => s + homeDue(r), 0n)} cur={cur} note={`${unpaid.length} invoice${unpaid.length === 1 ? "" : "s"}`} />
+        <Summary label="Overdue" value={overdue.reduce((s, r) => s + homeDue(r), 0n)} cur={cur} note={`${overdue.length} invoice${overdue.length === 1 ? "" : "s"}`} danger={overdue.length > 0} />
+        <Summary label="Paid in the last 30 days" value={paid30._sum.homeAmount ?? 0n} cur={cur} note="Customer payments received" />
       </div>
       <form className="mb-4 flex flex-wrap items-center gap-2">
         {FILTERS.map((f) => (
@@ -83,8 +84,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                   <td className="text-muted">{formatDate(r.date)}</td>
                   <td className="text-muted">{formatDate(r.dueDate)}</td>
                   <td><StatusBadge state={r.state} /></td>
-                  <td className="pn-num"><Money minor={r.total} currency={cur} /></td>
-                  <td className="pn-num">{r.state === "VOID" ? "" : <Money minor={due(r)} currency={cur} />}</td>
+                  <td className="pn-num"><Money minor={r.total} currency={r.currency} /></td>
+                  <td className="pn-num">{r.state === "VOID" ? "" : <Money minor={due(r)} currency={r.currency} />}</td>
                 </tr>
               ))}
             </tbody>

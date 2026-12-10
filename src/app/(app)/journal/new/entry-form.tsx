@@ -1,14 +1,15 @@
 "use client";
 import { useActionState, useMemo, useState } from "react";
-import { FormMessage, SubmitButton } from "@/components/form";
+import { FormMessage, SubmitButton, type FormState } from "@/components/form";
 import { formatAmount, parseAmount } from "@/lib/money";
 import { postEntryAction } from "../actions";
 
 type Account = { id: string; code: string; name: string; type: string };
-type Line = { key: number; accountId: string; debit: string; credit: string; description: string };
+type Line = { key: number; accountId: string; debit: string; credit: string; description: string; classId: string; locationId: string };
+type Opt = { id: string; label: string };
 
 let nextKey = 3;
-const blank = (key: number): Line => ({ key, accountId: "", debit: "", credit: "", description: "" });
+const blank = (key: number): Line => ({ key, accountId: "", debit: "", credit: "", description: "", classId: "", locationId: "" });
 
 function safeParse(v: string, cur: string): bigint | null {
   try {
@@ -18,8 +19,12 @@ function safeParse(v: string, cur: string): bigint | null {
   }
 }
 
-export function EntryForm({ accounts, currency, today }: { accounts: Account[]; currency: string; today: string }) {
-  const [state, action] = useActionState(postEntryAction, undefined);
+export function EntryForm({ accounts, currency, today, classes = [], locations = [], recurring, action: given }: {
+  accounts: Account[]; currency: string; today: string; classes?: Opt[]; locations?: Opt[]; recurring?: boolean;
+  action?: (s: FormState, f: FormData) => Promise<FormState>;
+}) {
+  const [state, action] = useActionState(given ?? postEntryAction, undefined);
+  const [schedule, setSchedule] = useState({ name: "", every: "1", unit: "MONTH", endDate: "", remaining: "" });
   const [date, setDate] = useState(today);
   const [memo, setMemo] = useState("");
   const [reference, setReference] = useState("");
@@ -45,11 +50,25 @@ export function EntryForm({ accounts, currency, today }: { accounts: Account[]; 
 
   return (
     <form action={action} className="grid gap-6">
-      <input type="hidden" name="payload" value={JSON.stringify({ date, memo, reference, lines })} />
+      <input type="hidden" name="payload" value={JSON.stringify({ date, memo, reference, lines, ...schedule })} />
       <FormMessage state={state} />
+      {recurring && (
+        <div className="pn-card grid gap-5 p-6 md:grid-cols-[1fr_120px_150px_170px_150px]">
+          <div><label className="pn-label" htmlFor="name">Template name</label><input className="pn-input" id="name" value={schedule.name} onChange={(e) => setSchedule({ ...schedule, name: e.target.value })} placeholder="Monthly depreciation of prepaid insurance" required /></div>
+          <div><label className="pn-label" htmlFor="every">Every</label><input className="pn-input text-right" id="every" inputMode="numeric" value={schedule.every} onChange={(e) => setSchedule({ ...schedule, every: e.target.value })} /></div>
+          <div>
+            <label className="pn-label" htmlFor="unit">Period</label>
+            <select className="pn-input" id="unit" value={schedule.unit} onChange={(e) => setSchedule({ ...schedule, unit: e.target.value })}>
+              <option value="WEEK">Week(s)</option><option value="MONTH">Month(s)</option><option value="YEAR">Year(s)</option>
+            </select>
+          </div>
+          <div><label className="pn-label" htmlFor="endDate">End date <span className="font-normal text-muted">(optional)</span></label><input className="pn-input" type="date" id="endDate" value={schedule.endDate} onChange={(e) => setSchedule({ ...schedule, endDate: e.target.value })} /></div>
+          <div><label className="pn-label" htmlFor="remaining">Or stop after</label><input className="pn-input text-right" id="remaining" inputMode="numeric" placeholder="No limit" value={schedule.remaining} onChange={(e) => setSchedule({ ...schedule, remaining: e.target.value })} /></div>
+        </div>
+      )}
       <div className="pn-card grid gap-5 p-6 sm:grid-cols-[180px_180px_1fr]">
         <div>
-          <label className="pn-label" htmlFor="date">Date</label>
+          <label className="pn-label" htmlFor="date">{recurring ? "First entry on" : "Date"}</label>
           <input className="pn-input" type="date" id="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         </div>
         <div>
@@ -69,6 +88,8 @@ export function EntryForm({ accounts, currency, today }: { accounts: Account[]; 
               <th className="w-8">#</th>
               <th className="w-[34%]">Account</th>
               <th>Description</th>
+              {classes.length > 0 && <th className="w-[140px]">Class</th>}
+              {locations.length > 0 && <th className="w-[140px]">Location</th>}
               <th className="pn-num w-[140px]">Debit</th>
               <th className="pn-num w-[140px]">Credit</th>
               <th className="w-10"><span className="sr-only">Remove</span></th>
@@ -93,6 +114,20 @@ export function EntryForm({ accounts, currency, today }: { accounts: Account[]; 
                 <td className="py-1.5">
                   <input aria-label={`Line ${i + 1} description`} className="pn-input" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} />
                 </td>
+                {classes.length > 0 && (
+                  <td className="py-1.5">
+                    <select aria-label={`Line ${i + 1} class`} className="pn-input" value={l.classId} onChange={(e) => update(l.key, { classId: e.target.value })}>
+                      <option value="">—</option>{classes.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                    </select>
+                  </td>
+                )}
+                {locations.length > 0 && (
+                  <td className="py-1.5">
+                    <select aria-label={`Line ${i + 1} location`} className="pn-input" value={l.locationId} onChange={(e) => update(l.key, { locationId: e.target.value })}>
+                      <option value="">—</option>{locations.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                    </select>
+                  </td>
+                )}
                 <td className="py-1.5">
                   <input aria-label={`Line ${i + 1} debit`} inputMode="decimal" className="pn-input text-right tabular-nums" value={l.debit}
                     onChange={(e) => update(l.key, { debit: e.target.value, credit: e.target.value ? "" : l.credit })} />
@@ -118,7 +153,7 @@ export function EntryForm({ accounts, currency, today }: { accounts: Account[]; 
                   + Add line
                 </button>
               </td>
-              <td className="text-right text-muted">Total</td>
+              <td className="text-right text-muted" colSpan={1 + (classes.length > 0 ? 1 : 0) + (locations.length > 0 ? 1 : 0)}>Total</td>
               <td className="pn-num">{formatAmount(totals.d, currency)}</td>
               <td className="pn-num">{formatAmount(totals.c, currency)}</td>
               <td />
@@ -139,7 +174,7 @@ export function EntryForm({ accounts, currency, today }: { accounts: Account[]; 
             <span className="pn-badge pn-badge-warning">Off by {formatAmount(totals.diff < 0n ? -totals.diff : totals.diff, currency, { symbol: true })}</span>
           )}
         </div>
-        <SubmitButton disabled={!balanced} pendingText="Posting…">Post entry</SubmitButton>
+        <SubmitButton disabled={!balanced || (recurring && !schedule.name.trim())} pendingText="Saving…">{recurring ? "Save recurring entry" : "Post entry"}</SubmitButton>
       </div>
     </form>
   );

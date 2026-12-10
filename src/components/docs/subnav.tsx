@@ -9,7 +9,7 @@ export function SubNav({ tabs }: { tabs: Tab[] }) {
   const path = usePathname();
   const owns = (t: Tab) => [t.href, ...(t.match ?? [])].some((h) => path === h || path.startsWith(h + "/"));
   return (
-    <nav aria-label="Section" className="mb-6 flex gap-1 border-b border-line">
+    <nav aria-label="Section" className="mb-6 flex gap-1 overflow-x-auto whitespace-nowrap border-b border-line">
       {tabs.map((t, i) => {
         const active = i === 0 ? owns(t) && !tabs.slice(1).some(owns) : owns(t);
         return (

@@ -30,7 +30,10 @@ export async function adjustStock(companyId: string, actor: Actor, input: Adjust
     if (input.quantityDelta === 0n) throw new LedgerError("Enter how much stock to add or remove.");
     const offset = input.offsetAccountId
       ? await activeAccount(tx, companyId, input.offsetAccountId, "an offset account")
-      : await ensureAccount(tx, companyId, { detailType: "Inventory adjustments", type: "EXPENSE", code: "5900", name: "Inventory adjustments" });
+      : input.quantityDelta > 0n
+        // Stock counted in with no offset chosen is opening stock: it balances against equity, not expenses.
+        ? await ensureAccount(tx, companyId, { detailType: "Opening balance equity", type: "EQUITY", code: "3999", name: "Opening balance equity" })
+        : await ensureAccount(tx, companyId, { detailType: "Inventory adjustments", type: "EXPENSE", code: "5900", name: "Inventory adjustments" });
     if (offset.id === item.assetAccountId || ["Bank", "Cash", "Accounts receivable", "Accounts payable"].includes(offset.detailType)) {
       throw new LedgerError("Choose an expense or equity account to balance the adjustment.");
     }

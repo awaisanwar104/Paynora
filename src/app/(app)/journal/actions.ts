@@ -14,6 +14,8 @@ const lineSchema = z.object({
   debit: z.string().default(""),
   credit: z.string().default(""),
   description: z.string().max(300).default(""),
+  classId: z.string().default(""),
+  locationId: z.string().default(""),
 });
 const schema = z.object({
   date: z.string(),
@@ -41,7 +43,7 @@ export async function postEntryAction(_: FormState, form: FormData): Promise<For
     try {
       const debit = parseAmount(l.debit, cur) ?? 0n;
       const credit = parseAmount(l.credit, cur) ?? 0n;
-      lines.push({ accountId: l.accountId, debit, credit, description: l.description || null });
+      lines.push({ accountId: l.accountId, debit, credit, description: l.description || null, classId: l.classId || null, locationId: l.locationId || null });
     } catch (e) {
       return { error: `Line ${i + 1}: ${(e as Error).message}.` };
     }

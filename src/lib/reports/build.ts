@@ -4,6 +4,7 @@ import { formatDate, isoDate } from "../dates";
 import { formatAmount } from "../money";
 import { accountBalances, balanceSheet, trialBalance, type AccountBalance } from "../ledger/service";
 import { naturalBalance, toLedgerDate } from "../ledger/validate";
+import { toHome } from "../fx";
 import { fiscalYearStart } from "../dates";
 import { AGING_BUCKETS, agingBucket } from "../documents/calc";
 import { payablesAging, receivablesAging } from "../documents/service";
@@ -11,11 +12,15 @@ import { periods, resolveAsOf, resolveRange, type RangeParams } from "./range";
 import type { Permission } from "../permissions";
 import { formatDuration, projectFigures } from "../projects/service";
 import { payrollSummary } from "../payroll/service";
+import {
+  budgetReport, contactBalancesReport, estimatesReport, fixedAssetReport, inventoryValuationReport, mileageReport, openInvoicesReport,
+  openPurchaseOrdersReport, plByTagReport, salesByItemReport, transactionListReport, unpaidBillsReport,
+} from "./more";
 
 export type Cell = bigint | string | null;
 export interface ReportRow { label: string; cells: Cell[]; kind?: "section" | "row" | "total" | "grand"; indent?: boolean; href?: string }
 export interface Report { title: string; subtitle: string; columns: string[]; rows: ReportRow[]; note?: string; check?: { ok: boolean; text: string } }
-export interface Params extends RangeParams { columns?: string; account?: string }
+export interface Params extends RangeParams { columns?: string; account?: string; budget?: string }
 type Company = { id: string; currency: string; fiscalYearStartMonth: number };
 
 export const REPORT_KINDS = {
@@ -30,6 +35,20 @@ export const REPORT_KINDS = {
   "ap-aging": { title: "Payables aging", text: "Unpaid bills by vendor, grouped by days past due.", dates: "none", options: [] },
   "project-profitability": { title: "Project profitability", text: "Income, costs and estimated labour per project, and what each one earns.", dates: "none", options: [] },
   "payroll-summary": { title: "Payroll summary", text: "Gross pay, taxes, deductions and net pay per employee for a period.", dates: "range", options: [] },
+  "pl-by-class": { title: "Profit and loss by class", text: "Income and expenses side by side for each class.", dates: "range", options: [] },
+  "pl-by-location": { title: "Profit and loss by location", text: "Income and expenses side by side for each location.", dates: "range", options: [] },
+  "budget-vs-actual": { title: "Budget vs actual", text: "What you planned against what happened, account by account.", dates: "none", options: ["budget"] },
+  "sales-by-item": { title: "Sales by product or service", text: "Quantity, sales, cost and margin for each product or service.", dates: "range", options: [] },
+  "inventory-valuation": { title: "Inventory valuation", text: "Stock on hand, average cost and value, with items to reorder.", dates: "none", options: [] },
+  "open-invoices": { title: "Open invoices", text: "Every invoice not yet fully paid, oldest due first.", dates: "none", options: [] },
+  "unpaid-bills": { title: "Unpaid bills", text: "Every bill not yet fully paid, oldest due first.", dates: "none", options: [] },
+  "customer-balances": { title: "Customer balances", text: "What each customer owes, less credits they haven't used.", dates: "none", options: [] },
+  "vendor-balances": { title: "Vendor balances", text: "What you owe each vendor, less credits you haven't used.", dates: "none", options: [] },
+  "open-purchase-orders": { title: "Open purchase orders", text: "Orders placed with vendors that haven't been billed or closed.", dates: "none", options: [] },
+  "estimates": { title: "Estimates", text: "Estimates in a period and where each one stands.", dates: "range", options: [] },
+  "transaction-list": { title: "Transaction list", text: "Every journal entry in a period, with where it came from.", dates: "range", options: [] },
+  "fixed-asset-register": { title: "Fixed asset register", text: "Each asset's cost, depreciation so far and book value.", dates: "none", options: [] },
+  "mileage-log": { title: "Mileage log", text: "Trips in a period, with business distance and its deductible value.", dates: "range", options: [] },
 } as const;
 export type ReportKind = keyof typeof REPORT_KINDS;
 /** Reports that need more than ledger.view: pay is private. */
@@ -53,6 +72,20 @@ export async function buildReport(kind: ReportKind, company: Company, p: Params,
     case "ap-aging": return agingReport(company, "ap", t);
     case "project-profitability": return projectReport(company);
     case "payroll-summary": return payrollReport(company, resolveRange(p, t, fy));
+    case "pl-by-class": return plByTagReport(company, resolveRange(p, t, fy), "class");
+    case "pl-by-location": return plByTagReport(company, resolveRange(p, t, fy), "location");
+    case "budget-vs-actual": return budgetReport(company, p.budget);
+    case "sales-by-item": return salesByItemReport(company, resolveRange(p, t, fy));
+    case "inventory-valuation": return inventoryValuationReport(company);
+    case "open-invoices": return openInvoicesReport(company);
+    case "unpaid-bills": return unpaidBillsReport(company);
+    case "customer-balances": return contactBalancesReport(company, "customer");
+    case "vendor-balances": return contactBalancesReport(company, "vendor");
+    case "open-purchase-orders": return openPurchaseOrdersReport(company);
+    case "estimates": return estimatesReport(company, resolveRange(p, t, fy));
+    case "transaction-list": return transactionListReport(company, resolveRange(p, t, fy));
+    case "fixed-asset-register": return fixedAssetReport(company);
+    case "mileage-log": return mileageReport(company, resolveRange(p, t, fy));
   }
 }
 
@@ -188,24 +221,37 @@ async function generalLedgerReport(c: Company, r: { from: Date; to: Date }, acco
 // ---------------------------------------------------------------- by contact
 
 async function salesByCustomerReport(c: Company, r: { from: Date; to: Date }): Promise<Report> {
-  const groups = await db.invoice.groupBy({ by: ["customerId"], where: { companyId: c.id, status: "POSTED", date: { gte: toLedgerDate(r.from), lte: toLedgerDate(r.to) } }, _sum: { subtotal: true, taxTotal: true, total: true }, _count: true });
-  const customers = await db.customer.findMany({ where: { id: { in: groups.map((g) => g.customerId) } }, select: { id: true, displayName: true } });
-  const list = groups.map((g) => ({ g, name: customers.find((x) => x.id === g.customerId)?.displayName ?? "?" })).sort((a, b) => Number((b.g._sum.subtotal ?? 0n) - (a.g._sum.subtotal ?? 0n)));
-  const sum = (k: "subtotal" | "taxTotal" | "total") => groups.reduce((n, g) => n + (g._sum[k] ?? 0n), 0n);
+  const range = { gte: toLedgerDate(r.from), lte: toLedgerDate(r.to) };
+  const [invoices, receipts, customers] = await Promise.all([
+    db.invoice.findMany({ where: { companyId: c.id, status: "POSTED", date: range }, select: { customerId: true, subtotal: true, total: true, homeTotal: true, fxRate: true, currency: true } }),
+    db.salesReceipt.findMany({ where: { companyId: c.id, status: "POSTED", date: range }, select: { customerId: true, subtotal: true, total: true } }),
+    db.customer.findMany({ where: { companyId: c.id }, select: { id: true, displayName: true } }),
+  ]);
+  const by = new Map<string, { label: string; href?: string; n: number; sales: bigint; total: bigint }>();
+  const add = (id: string | null, sales: bigint, total: bigint) => {
+    const k = id ?? "none";
+    const e = by.get(k) ?? { label: id ? customers.find((x) => x.id === id)?.displayName ?? "?" : "No customer (sales receipts)", href: id ? `/sales/customers/${id}` : undefined, n: 0, sales: 0n, total: 0n };
+    e.n++; e.sales += sales; e.total += total; by.set(k, e);
+  };
+  // Foreign invoices count at the rate they were posted at; tax is the rest of the home total.
+  for (const i of invoices) add(i.customerId, toHome(i.subtotal, i.fxRate, i.currency, c.currency), i.homeTotal);
+  for (const x of receipts) add(x.customerId, x.subtotal, x.total);
+  const list = [...by.values()].sort((a, b) => Number(b.sales - a.sales));
+  const s = (k: "sales" | "total") => list.reduce((n, x) => n + x[k], 0n);
   return {
-    title: "Sales by customer", subtitle: span(r), columns: ["Invoices", "Sales", "Tax", "Total"],
+    title: "Sales by customer", subtitle: span(r), columns: ["Documents", "Sales", "Tax", "Total"],
     rows: [
-      ...list.map(({ g, name }) => ({ label: name, cells: [String(g._count), g._sum.subtotal ?? 0n, g._sum.taxTotal ?? 0n, g._sum.total ?? 0n], href: `/sales/customers/${g.customerId}` })),
-      { label: "Total", cells: [String(groups.reduce((n, g) => n + g._count, 0)), sum("subtotal"), sum("taxTotal"), sum("total")], kind: "grand" as const },
+      ...list.map((x) => ({ label: x.label, cells: [String(x.n), x.sales, x.total - x.sales, x.total], href: x.href })),
+      { label: "Total", cells: [String(list.reduce((n, x) => n + x.n, 0)), s("sales"), s("total") - s("sales"), s("total")], kind: "grand" as const },
     ],
-    note: "Invoices dated in the period, excluding void ones.",
+    note: "Invoices and sales receipts dated in the period, excluding void ones, in your home currency.",
   };
 }
 
 async function expensesByVendorReport(c: Company, r: { from: Date; to: Date }): Promise<Report> {
   const range = { gte: toLedgerDate(r.from), lte: toLedgerDate(r.to) };
   const [bills, expenses, bank, vendors] = await Promise.all([
-    db.bill.groupBy({ by: ["vendorId"], where: { companyId: c.id, status: "POSTED", date: range }, _sum: { total: true } }),
+    db.bill.groupBy({ by: ["vendorId"], where: { companyId: c.id, status: "POSTED", date: range }, _sum: { homeTotal: true } }),
     db.expense.groupBy({ by: ["vendorId"], where: { companyId: c.id, status: "POSTED", date: range }, _sum: { total: true } }),
     db.bankTransaction.findMany({ where: { companyId: c.id, status: "ADDED", amount: { lt: 0 }, date: range, category: { type: "EXPENSE" } }, select: { payee: true, description: true, amount: true } }),
     db.vendor.findMany({ where: { companyId: c.id }, select: { id: true, displayName: true } }),
@@ -216,7 +262,7 @@ async function expensesByVendorReport(c: Company, r: { from: Date; to: Date }): 
     e.cells[i] += v; by.set(key, e);
   };
   const vname = (id: string | null) => (id ? vendors.find((v) => v.id === id)?.displayName ?? "?" : "No vendor");
-  bills.forEach((b) => add(`v:${b.vendorId}`, vname(b.vendorId), 0, b._sum.total ?? 0n, `/expenses/vendors/${b.vendorId}`));
+  bills.forEach((b) => add(`v:${b.vendorId}`, vname(b.vendorId), 0, b._sum.homeTotal ?? 0n, `/expenses/vendors/${b.vendorId}`));
   expenses.forEach((e) => add(e.vendorId ? `v:${e.vendorId}` : "none", vname(e.vendorId), 1, e._sum.total ?? 0n, e.vendorId ? `/expenses/vendors/${e.vendorId}` : undefined));
   bank.forEach((t) => {
     const name = t.payee || t.description;
@@ -244,7 +290,7 @@ async function agingReport(c: Company, which: "ar" | "ap", today: Date): Promise
   const by = new Map<string, { label: string; href: string; cells: bigint[] }>();
   for (const d of docs) {
     const e = by.get(d.party.id) ?? { label: d.party.displayName, href: d.href, cells: AGING_BUCKETS.map(() => 0n) };
-    e.cells[agingBucket(d.dueDate, today)] += d.total - d.amountPaid;
+    e.cells[agingBucket(d.dueDate, today)] += d.homeTotal - d.homePaid;
     by.set(d.party.id, e);
   }
   const list = [...by.values()].sort((a, b) => a.label.localeCompare(b.label));

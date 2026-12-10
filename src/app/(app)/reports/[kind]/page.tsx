@@ -25,7 +25,8 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
   const range = resolveRange(sp, today, ctx.company.fiscalYearStartMonth);
   const asOf = resolveAsOf(sp, today, ctx.company.fiscalYearStartMonth);
   const accounts = (meta.options as readonly string[]).includes("account") ? await db.account.findMany({ where: { companyId: ctx.company.id }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }) : [];
-  const current: Record<string, string> = Object.fromEntries(Object.entries({ preset: sp.preset, from: sp.from, to: sp.to, asOf: sp.asOf, columns: sp.columns, account: sp.account }).filter(([, v]) => v) as [string, string][]);
+  const budgets = (meta.options as readonly string[]).includes("budget") ? await db.budget.findMany({ where: { companyId: ctx.company.id }, orderBy: [{ fiscalYear: "desc" }, { name: "asc" }], select: { id: true, name: true, fiscalYear: true } }) : [];
+  const current: Record<string, string> = Object.fromEntries(Object.entries({ preset: sp.preset, from: sp.from, to: sp.to, asOf: sp.asOf, columns: sp.columns, account: sp.account, budget: sp.budget }).filter(([, v]) => v) as [string, string][]);
   const qs = new URLSearchParams(current).toString();
   const savedName = sp.saved ? (await db.savedReport.findFirst({ where: { id: sp.saved, companyId: ctx.company.id } }))?.name : undefined;
 
@@ -33,6 +34,17 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
     <>
       <Link href="/reports" className="pn-btn pn-btn-ghost pn-btn-sm mb-2 -ml-3 print:hidden">← Reports</Link>
       {savedName && <p className="mb-3 text-[13px] text-muted print:hidden">Saved report: <span className="font-medium text-ink">{savedName}</span></p>}
+      {budgets.length > 1 && (
+        <form className="mb-4 flex flex-wrap items-end gap-3 print:hidden">
+          <div>
+            <label className="pn-label" htmlFor="budget">Budget</label>
+            <select id="budget" name="budget" className="pn-input" defaultValue={sp.budget ?? budgets[0].id}>
+              {budgets.map((b) => <option key={b.id} value={b.id}>{b.name} (FY {b.fiscalYear})</option>)}
+            </select>
+          </div>
+          <button className="pn-btn pn-btn-primary">Run report</button>
+        </form>
+      )}
       {meta.dates !== "none" && (
         <form className="mb-4 flex flex-wrap items-end gap-3 print:hidden">
           {meta.dates === "range" ? (

@@ -12,7 +12,6 @@ import { saveCustomerAction } from "../../actions";
 export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await requirePermission("ledger.view");
-  const cur = ctx.company.currency;
   const c = await db.customer.findFirst({
     where: { id, companyId: ctx.company.id },
     include: {
@@ -21,6 +20,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
     },
   });
   if (!c) notFound();
+  const cur = c.currency ?? ctx.company.currency;
   const today = new Date();
   const open = c.invoices.filter((i) => i.status === "POSTED").reduce((s, i) => s + i.total - i.amountPaid, 0n);
   const overdue = c.invoices.filter((i) => docState(i, today) === "OVERDUE").reduce((s, i) => s + i.total - i.amountPaid, 0n);
@@ -33,6 +33,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         actions={ctx.can("ledger.post") && (
           <>
             {open > 0n && <Link href={`/sales/payments/new?customer=${c.id}`} className="pn-btn pn-btn-secondary">Receive payment</Link>}
+            <Link href={`/sales/customers/${c.id}/statement`} className="pn-btn pn-btn-secondary">Statement</Link>
+            <Link href={`/sales/estimates/new?customer=${c.id}`} className="pn-btn pn-btn-secondary">New estimate</Link>
             <Link href={`/sales/invoices/new?customer=${c.id}`} className="pn-btn pn-btn-primary">New invoice</Link>
           </>
         )}
@@ -90,7 +92,9 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
               kind="customer"
               defaultTerms={ctx.company.defaultTerms}
               submitLabel="Save changes"
-              contact={{ id: c.id, displayName: c.displayName, companyName: c.companyName, email: c.email, phone: c.phone, address: c.billingAddress, terms: c.terms, notes: c.notes, isActive: c.isActive }}
+              home={ctx.company.currency}
+              currencyLocked={c.invoices.length > 0 || c.payments.length > 0}
+              contact={{ id: c.id, displayName: c.displayName, companyName: c.companyName, email: c.email, phone: c.phone, address: c.billingAddress, terms: c.terms, notes: c.notes, currency: c.currency, isActive: c.isActive }}
             />
           </section>
         )}

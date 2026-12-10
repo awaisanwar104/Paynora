@@ -6,6 +6,7 @@ import { requirePermission } from "@/lib/auth";
 import { toFormError } from "@/lib/action-error";
 import { keepValues } from "@/lib/keep-values";
 import type { FormState } from "@/components/form";
+import { contactCurrency, fxOf } from "@/lib/documents/form-data";
 import {
   createInvoice,
   receivePayment,
@@ -40,12 +41,14 @@ export const saveCustomerAction = keepValues(async function saveCustomerAction(_
 const itemSchema = z.object({
   name: z.string().trim().min(1, "Enter a name.").max(100),
   sku: z.string().trim().max(40).optional(),
-  type: z.enum(["SERVICE", "NON_INVENTORY"]),
+  type: z.enum(["SERVICE", "NON_INVENTORY", "INVENTORY"]),
   description: z.string().trim().max(500).optional(),
   salesPrice: z.string().optional(),
   incomeAccountId: z.string().min(1, "Choose an income account."),
   purchaseCost: z.string().optional(),
   expenseAccountId: z.string().optional(),
+  assetAccountId: z.string().optional(),
+  reorderPoint: z.string().optional(),
   taxable: z.string().optional(),
   isActive: z.string().optional(),
 });
@@ -76,6 +79,8 @@ export const saveItemAction = keepValues(async function saveItemAction(_: FormSt
       incomeAccountId: d.incomeAccountId,
       purchaseCost,
       expenseAccountId: d.expenseAccountId || null,
+      assetAccountId: d.type === "INVENTORY" ? d.assetAccountId || null : null,
+      reorderPoint: d.type === "INVENTORY" && d.reorderPoint?.trim() ? quantityOf(d.reorderPoint, "Reorder point") : null,
       taxable: d.taxable === "1",
       ...(id ? { isActive: d.isActive === "1" } : {}),
     }, id)).id;
@@ -87,54 +92,7 @@ export const saveItemAction = keepValues(async function saveItemAction(_: FormSt
   redirect(`/sales/items/${savedId}`);
 });
 
-// ---------------------------------------------------------------- invoices
-
-const invoicePayload = z.object({
-  customerId: z.string(),
-  date: z.string(),
-  dueDate: z.string().optional(),
-  memo: z.string().max(1000).default(""),
-  projectId: z.string().default(""),
-  lines: z.array(z.object({
-    itemId: z.string().default(""),
-    description: z.string().max(500).default(""),
-    quantity: z.string().default(""),
-    unitPrice: z.string().default(""),
-    taxRateId: z.string().default(""),
-  })).max(200),
-});
-
-export async function createInvoiceAction(_: FormState, form: FormData): Promise<FormState> {
-  const ctx = await requirePermission("ledger.post");
-  const cur = ctx.company.currency;
-  let id: string;
-  try {
-    const p = readPayload(form, invoicePayload);
-    const lines = p.lines
-      .filter((l) => l.itemId || l.description.trim() || l.unitPrice.trim())
-      .map((l, i) => ({
-        itemId: l.itemId && !l.itemId.startsWith("acct:") ? l.itemId : null,
-        accountId: l.itemId.startsWith("acct:") ? l.itemId.slice(5) : null,
-        description: l.description,
-        quantity: quantityOf(l.quantity, `Line ${i + 1}`),
-        unitPrice: amountOf(l.unitPrice, cur, `Line ${i + 1}`),
-        taxRateId: l.taxRateId || null,
-      }));
-    const inv = await createInvoice(ctx.company.id, ctx.actor, {
-      customerId: p.customerId,
-      date: requireDate(p.date),
-      dueDate: optionalDate(p.dueDate),
-      memo: p.memo || null,
-      projectId: p.projectId || null,
-      lines,
-    });
-    id = inv.id;
-  } catch (e) {
-    return toFormError(e);
-  }
-  revalidatePath("/sales");
-  redirect(`/sales/invoices/${id}?created=1`);
-}
+// ---------------------------------------------------------------- invoices (created in doc-actions.ts)
 
 export async function voidInvoiceAction(_: FormState, form: FormData): Promise<FormState> {
   const ctx = await requirePermission("ledger.post");
@@ -158,15 +116,17 @@ const paymentPayload = z.object({
   method: z.string().max(40).default(""),
   reference: z.string().max(60).default(""),
   memo: z.string().max(500).default(""),
+  fxRate: z.string().default(""),
   applications: z.array(applicationSchema).max(500),
 });
 
 export async function receivePaymentAction(_: FormState, form: FormData): Promise<FormState> {
   const ctx = await requirePermission("ledger.post");
-  const cur = ctx.company.currency;
+  let cur = ctx.company.currency;
   let id: string;
   try {
     const p = readPayload(form, paymentPayload);
+    cur = await contactCurrency("customer", ctx.company.id, p.customerId, cur);
     const pay = await receivePayment(ctx.company.id, ctx.actor, {
       customerId: p.customerId,
       date: requireDate(p.date),
@@ -175,6 +135,7 @@ export async function receivePaymentAction(_: FormState, form: FormData): Promis
       method: p.method || null,
       reference: p.reference || null,
       memo: p.memo || null,
+      fxRate: fxOf(p.fxRate),
       applications: p.applications.map((a) => ({ docId: a.docId, amount: amountOf(a.amount, cur, "Applied amount") })),
     });
     id = pay.id;

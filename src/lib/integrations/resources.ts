@@ -2,6 +2,7 @@
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { db } from "../db";
+import { formatFxRate } from "../fx";
 import { createExpense, createInvoice, saveCustomer, saveVendor } from "../documents/service";
 import { postJournalEntry } from "../ledger/service";
 import { logTime, saveProject } from "../projects/service";
@@ -17,19 +18,20 @@ const opt = str.optional().nullable();
 type CustomerRow = Prisma.CustomerGetPayload<object>;
 const customerJson = (c: CustomerRow) => ({
   id: c.id, object: "customer", display_name: c.displayName, company_name: c.companyName, email: c.email, phone: c.phone,
-  billing_address: c.billingAddress, terms_days: c.terms, is_active: c.isActive, created_at: c.createdAt,
+  billing_address: c.billingAddress, terms_days: c.terms, currency: c.currency, is_active: c.isActive, created_at: c.createdAt,
 });
 
 type VendorRow = Prisma.VendorGetPayload<object>;
 const vendorJson = (v: VendorRow) => ({
   id: v.id, object: "vendor", display_name: v.displayName, company_name: v.companyName, email: v.email, phone: v.phone,
-  address: v.address, terms_days: v.terms, is_active: v.isActive, created_at: v.createdAt,
+  address: v.address, terms_days: v.terms, currency: v.currency, is_active: v.isActive, created_at: v.createdAt,
 });
 
 type InvoiceRow = Prisma.InvoiceGetPayload<{ include: { lines: true; customer: true } }>;
-const invoiceJson = (i: InvoiceRow, cur: string) => ({
+const invoiceJson = (i: InvoiceRow, home: string, cur = i.currency) => ({
   id: i.id, object: "invoice", number: i.number, customer: { id: i.customerId, display_name: i.customer.displayName },
   project_id: i.projectId, date: day(i.date), due_date: day(i.dueDate), memo: i.memo, currency: cur,
+  exchange_rate: cur === home ? null : formatFxRate(i.fxRate), home_total: money(i.homeTotal, home),
   subtotal: money(i.subtotal, cur), tax_total: money(i.taxTotal, cur), total: money(i.total, cur),
   amount_paid: money(i.amountPaid, cur), balance_due: money(i.status === "VOID" ? 0n : i.total - i.amountPaid, cur),
   status: i.status === "VOID" ? "void" : i.amountPaid >= i.total ? "paid" : i.amountPaid > 0n ? "partial" : "open",
@@ -162,8 +164,9 @@ export async function listBills(ctx: ApiContext) {
     ...page,
     data: page.data.map((b) => ({
       id: b.id, object: "bill", vendor: { id: b.vendorId, display_name: b.vendor.displayName }, bill_number: b.billNumber, project_id: b.projectId,
-      date: day(b.date), due_date: day(b.dueDate), total: money(b.total, cur), amount_paid: money(b.amountPaid, cur), status: b.status.toLowerCase(),
-      lines: b.lines.map((l) => ({ account_id: l.accountId, description: l.description, amount: money(l.amount, cur) })), journal_entry_id: b.journalEntryId, created_at: b.createdAt,
+      date: day(b.date), due_date: day(b.dueDate), currency: b.currency, exchange_rate: b.currency === cur ? null : formatFxRate(b.fxRate),
+      total: money(b.total, b.currency), amount_paid: money(b.amountPaid, b.currency), home_total: money(b.homeTotal, cur), status: b.status.toLowerCase(),
+      lines: b.lines.map((l) => ({ account_id: l.accountId, description: l.description, amount: money(l.amount, b.currency) })), journal_entry_id: b.journalEntryId, created_at: b.createdAt,
     })),
   };
 }

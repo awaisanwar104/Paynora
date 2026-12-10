@@ -71,9 +71,40 @@ pay run, then pay from your bank), and there are no native iOS or Android apps (
 the home screen instead). Webhook retries happen when later events are sent or when the webhook's page is
 opened; there is no background scheduler yet. The API rate limit is counted per server instance.
 
-Still to come in Part 1: two-factor login (TOTP), passkeys and Google sign-in, password reset by email,
+Still to come in Part 1: passkeys and Google sign-in, password reset by email,
 and sending invite emails (invites already work: the person joins automatically when they sign up with
 the invited address).
+
+## Status: Part 5 (books and controls)
+
+| Area | What works |
+|---|---|
+| Sales documents | Estimates (accept, decline, turn into an invoice), sales receipts for cash sales, credit notes (apply to invoices or refund), customer statements, late fees on overdue invoices. Every document prints or saves as PDF |
+| Purchases | Purchase orders (turn into a bill, close or reopen) and vendor credits (apply to bills or record a refund) |
+| Recurring | Recurring invoices, bills and journal entries every N days, weeks, months or years, with an end date or a count. An hourly scheduled function creates what is due and catches up missed runs. A template that fails is paused and shown on the dashboard |
+| Classes, locations, budgets | Tag lines on any document or journal entry. Profit and loss by class or by location. Monthly budgets for the whole company or one class or location, with Budget vs actual |
+| Inventory | Stock-tracked products with moving average cost. Sales post cost of goods sold, bills add stock, and recounts or adjustments are posted. Reorder points, plus a low-stock warning on the dashboard. Inventory valuation report checked against the ledger |
+| Multiple currencies | Customers and vendors can use their own currency. Invoices, bills, payments and credits are in that currency at a rate you type or keep in Settings → Currencies. The ledger stays in your home currency, and exchange gains or losses post on payment |
+| Fixed assets | Asset register; straight-line monthly depreciation posted in one entry, catching up missed months (the latest run can be undone); sell or scrap an asset with the gain or loss posted |
+| Two-step login | Authenticator app (TOTP) with a QR code and 10 one-time recovery codes; turning it off needs a current code; 5 tries per sign-in |
+| Imports | Customers, vendors and products from CSV, with column matching and every row checked first. Duplicates are skipped, never overwritten |
+| Reports and mileage | 14 new reports: P&L by class or location, budget vs actual, sales by product, inventory valuation, open invoices, unpaid bills, customer and vendor balances, open purchase orders, estimates, transaction list, fixed asset register and mileage log. Mileage log with a standard rate per mile or km |
+
+Settings for production (Netlify → Site configuration → Environment variables):
+
+- `CRON_SECRET`: any long random string. The hourly function `netlify/functions/scheduled-run.mjs` uses it to
+  call `/api/cron/run`. Without it, recurring templates run only when someone presses "Run due templates now".
+- `TWO_FACTOR_KEY`: any long random string (16+ characters). Authenticator secrets are encrypted with it.
+  Without it they are stored unencrypted. Don't change it once people have turned two-step login on, or their
+  codes stop working.
+
+Not in this part:
+
+- Exchange rates are typed in by hand, not fetched from a rate service.
+- There is no month-end revaluation of open foreign balances; the gain or loss is booked when payment arrives.
+- Bank accounts, sales receipts and expenses are in your home currency only.
+- Vendor credits don't take stock back out.
+- A code from the authenticator app can be reused within its 30-second window.
 
 ## Run it locally
 
@@ -115,6 +146,7 @@ BASE_URL=http://localhost:3000 node e2e/sales.cjs  # Part 2: invoice, payment, b
 BASE_URL=http://localhost:3000 node e2e/banking.cjs  # Part 3: import, review, rules, reconcile, receipts, reports
 # Part 4: payroll, projects, time, API, webhooks, phones. Start the app with WEBHOOKS_ALLOW_PRIVATE=1 first.
 BASE_URL=http://localhost:3000 node e2e/platform.cjs
+BASE_URL=http://localhost:3000 node e2e/part5.cjs  # Part 5: documents, stock, FX, recurring, budgets, assets, 2FA, import
 ```
 
 ## Project layout
