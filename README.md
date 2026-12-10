@@ -53,6 +53,24 @@ Not in this part: live bank connections (they need a provider such as Plaid and 
 imported instead), categorisation by an AI model (suggestions are rule- and history-based), and reading
 receipts automatically (vendor, date and amount are typed in).
 
+## Status: Part 4 (payroll and platform)
+
+| Area | What works |
+|---|---|
+| Payroll | Employees on salary or by the hour; weekly, every two weeks, twice a month or monthly. Taxes and deductions as percentages of gross pay, with optional yearly wage caps. Preview a pay run, then run it: one journal entry (wages and employer taxes against payroll liabilities and the bank). Printable pay stubs with year-to-date. Record payments of payroll liabilities. Void. Only owners, admins and accountants see pay |
+| Projects | Per customer or internal, with billing rate and budget. Tag invoices, bills and expenses to a project; see income, costs, estimated labour and profit |
+| Time tracking | Weekly view; log hours for yourself or an employee against a customer, project and service, billable or not. Turn unbilled time into an invoice (freed again if the invoice is voided) |
+| Public API | `/api/v1` for company, accounts, customers, vendors, invoices, bills, expenses, journal entries, projects, time and reports. Keys shown once and stored hashed, read-only or read and write, per-key rate limit, cursor paging. Reference in Settings → API keys |
+| Webhooks | Any change in the audit log can be sent to your endpoints as a signed (HMAC-SHA256) JSON POST. Written to an outbox in the same transaction, sent after the response, retried with backoff up to five times; test events and a delivery log |
+| Phones | Menu drawer and full-width pages on small screens; installable from the browser (home-screen icon, opens like an app); camera upload for receipts |
+| Reports | Project profitability and payroll summary join the report list (CSV, print, save) |
+
+Not in this part: Paynora doesn't know any country's tax tables or file payroll or sales tax returns (you
+enter the rates; check them with your accountant), it doesn't pay employees by direct deposit (record the
+pay run, then pay from your bank), and there are no native iOS or Android apps (the web app installs to
+the home screen instead). Webhook retries happen when later events are sent or when the webhook's page is
+opened; there is no background scheduler yet. The API rate limit is counted per server instance.
+
 Still to come in Part 1: two-factor login (TOTP), passkeys and Google sign-in, password reset by email,
 and sending invite emails (invites already work: the person joins automatically when they sign up with
 the invited address).
@@ -95,6 +113,8 @@ npm run build && npm start   # then, in another terminal:
 BASE_URL=http://localhost:3000 npm run test:e2e   # browser walkthrough of the whole Part 1 flow
 BASE_URL=http://localhost:3000 node e2e/sales.cjs  # Part 2: invoice, payment, bill, expense, aging, voids
 BASE_URL=http://localhost:3000 node e2e/banking.cjs  # Part 3: import, review, rules, reconcile, receipts, reports
+# Part 4: payroll, projects, time, API, webhooks, phones. Start the app with WEBHOOKS_ALLOW_PRIVATE=1 first.
+BASE_URL=http://localhost:3000 node e2e/platform.cjs
 ```
 
 ## Project layout
@@ -109,6 +129,10 @@ src/lib/documents/          invoices, payments, bills, expenses: pure maths (cal
 src/lib/banking/            statement parsing, suggestions, review, rules, reconciliation
 src/lib/receipts/           receipt storage and expenses from receipts
 src/lib/reports/            report builder, periods, CSV
+src/lib/payroll/            pay maths (calc.ts) and pay runs (service.ts)
+src/lib/projects/           projects, time tracking, billing time, profitability
+src/lib/integrations/       API keys, /api/v1 plumbing and resources, webhooks
+src/app/api/v1/             public API routes
 src/app/(auth)/             login and sign-up
 src/app/(app)/              the signed-in app (dashboard, sales, expenses, taxes, accounts, journal, reports, audit, settings)
 tests/                      Vitest unit and database tests
@@ -121,4 +145,5 @@ The site runs on Netlify, with Postgres hosted on [Neon](https://neon.tech).
 
 1. Create a free Neon project.
 2. In Netlify (Project configuration → Environment variables), set either `DATABASE_URL` to Neon's **direct** connection string (not the pooled one), or `PGHOST`, `PGUSER`, `PGPASSWORD` and `PGDATABASE`. Mark the password as secret. `scripts/database-url.mjs` builds the URL from the `PG*` variables when `DATABASE_URL` is not set.
+   Never set `WEBHOOKS_ALLOW_PRIVATE` on a live site: it lets webhooks reach private network addresses and is only for local testing.
 3. Every Netlify build runs `prisma migrate deploy` before `next build`, so the schema and the ledger balance triggers are applied automatically. Deploy previews currently share the same database.

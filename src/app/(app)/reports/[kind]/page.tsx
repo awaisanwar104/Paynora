@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isoDate } from "@/lib/dates";
-import { buildReport, isReportKind, REPORT_KINDS, type Params } from "@/lib/reports/build";
+import { buildReport, isReportKind, REPORT_PERMISSION, REPORT_KINDS, type Params } from "@/lib/reports/build";
 import { PRESETS, resolveAsOf, resolveRange } from "@/lib/reports/range";
 import { toLedgerDate } from "@/lib/ledger/validate";
 import { ReportView } from "@/components/report-view";
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ kind: str
 export default async function ReportPage({ params, searchParams }: { params: Promise<{ kind: string }>; searchParams: Promise<Params & { saved?: string }> }) {
   const [{ kind }, sp] = await Promise.all([params, searchParams]);
   if (!isReportKind(kind)) notFound();
-  const ctx = await requirePermission("ledger.view");
+  const ctx = await requirePermission(REPORT_PERMISSION[kind] ?? "ledger.view");
   const meta = REPORT_KINDS[kind];
   const report = await buildReport(kind, ctx.company, sp);
   const today = toLedgerDate(new Date());

@@ -10,6 +10,7 @@ type Customer = { id: string; displayName: string; terms: number | null };
 type Item = { id: string; name: string; description: string | null; price: string; taxable: boolean };
 type Income = { id: string; label: string };
 type Rate = { id: string; name: string; rateBps: number };
+type Project = { id: string; name: string; customerId: string | null };
 type Line = { key: number; itemId: string; description: string; quantity: string; unitPrice: string; taxRateId: string };
 
 let nextKey = 10;
@@ -24,9 +25,9 @@ function safe<T>(f: () => T): T | null {
 }
 
 export function InvoiceForm({
-  customers, items, income, rates, currency, today, defaultTerms, customerId,
+  customers, items, income, rates, projects = [], currency, today, defaultTerms, customerId, projectId: initialProject,
 }: {
-  customers: Customer[]; items: Item[]; income: Income[]; rates: Rate[]; currency: string; today: string; defaultTerms: number; customerId?: string;
+  customers: Customer[]; items: Item[]; income: Income[]; rates: Rate[]; projects?: Project[]; currency: string; today: string; defaultTerms: number; customerId?: string; projectId?: string;
 }) {
   const [state, action] = useActionState(createInvoiceAction, undefined);
   const [customer, setCustomer] = useState(customerId ?? "");
@@ -34,6 +35,9 @@ export function InvoiceForm({
   const [dueTouched, setDueTouched] = useState(false);
   const [dueDate, setDueDate] = useState("");
   const [memo, setMemo] = useState("");
+  const [projectId, setProjectId] = useState(initialProject ?? "");
+  const customerProjects = projects.filter((p) => !p.customerId || p.customerId === customer);
+  const project = customerProjects.some((p) => p.id === projectId) ? projectId : "";
   const defaultRate = rates[0]?.id ?? "";
   const [lines, setLines] = useState<Line[]>([blank(1), blank(2)]);
 
@@ -66,7 +70,7 @@ export function InvoiceForm({
 
   return (
     <form action={action} className="grid gap-6">
-      <input type="hidden" name="payload" value={JSON.stringify({ customerId: customer, date, dueDate: due, memo, lines })} />
+      <input type="hidden" name="payload" value={JSON.stringify({ customerId: customer, date, dueDate: due, memo, projectId: project, lines })} />
       <FormMessage state={state} />
       <section className="pn-card grid gap-5 p-6 md:grid-cols-[1fr_170px_170px]">
         <div>
@@ -86,6 +90,15 @@ export function InvoiceForm({
           <input className="pn-input" type="date" id="dueDate" value={due} onChange={(e) => { setDueTouched(true); setDueDate(e.target.value); }} />
           <p className="pn-hint">{dueTouched ? "Set by you" : `Net ${terms} days`}</p>
         </div>
+        {customerProjects.length > 0 && (
+          <div>
+            <label className="pn-label" htmlFor="project">Project <span className="font-normal text-muted">(optional)</span></label>
+            <select className="pn-input" id="project" value={project} onChange={(e) => setProjectId(e.target.value)}>
+              <option value="">No project</option>
+              {customerProjects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </div>
+        )}
       </section>
 
       <section className="pn-card overflow-x-auto">

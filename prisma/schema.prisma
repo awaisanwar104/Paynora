@@ -41,20 +41,20 @@ enum Role {
 }
 
 model Company {
-  id                   String            @id @default(cuid())
+  id                   String                    @id @default(cuid())
   name                 String
   legalName            String?
   industry             String?
-  currency             String            @default("USD") // ISO-4217
-  fiscalYearStartMonth Int               @default(1) // 1-12
+  currency             String                    @default("USD") // ISO-4217
+  fiscalYearStartMonth Int                       @default(1) // 1-12
   taxId                String?
-  country              String            @default("US")
-  lockDate             DateTime?         @db.Date // no postings on or before this date
-  nextEntryNumber      Int               @default(1)
-  nextInvoiceNumber    Int               @default(1001)
-  invoicePrefix        String            @default("INV-")
-  defaultTerms         Int               @default(30) // days until an invoice is due
-  createdAt            DateTime          @default(now())
+  country              String                    @default("US")
+  lockDate             DateTime?                 @db.Date // no postings on or before this date
+  nextEntryNumber      Int                       @default(1)
+  nextInvoiceNumber    Int                       @default(1001)
+  invoicePrefix        String                    @default("INV-")
+  defaultTerms         Int                       @default(30) // days until an invoice is due
+  createdAt            DateTime                  @default(now())
   memberships          Membership[]
   invites              Invite[]
   accounts             Account[]
@@ -75,6 +75,15 @@ model Company {
   receipts             Receipt[]
   reconciliations      Reconciliation[]
   savedReports         SavedReport[]
+  payrollSettings      PayrollSettings?
+  payrollItems         PayrollItem[]
+  employees            Employee[]
+  payRuns              PayRun[]
+  liabilityPayments    PayrollLiabilityPayment[]
+  projects             Project[]
+  timeEntries          TimeEntry[]
+  apiKeys              ApiKey[]
+  webhookEndpoints     WebhookEndpoint[]
 }
 
 model Membership {
@@ -111,7 +120,7 @@ enum AccountType {
 }
 
 model Account {
-  id              String            @id @default(cuid())
+  id              String                    @id @default(cuid())
   companyId       String
   code            String
   name            String
@@ -119,15 +128,15 @@ model Account {
   detailType      String // e.g. "Bank", "Accounts receivable", "Cost of sales"
   description     String?
   parentId        String?
-  isActive        Boolean           @default(true)
-  isSystem        Boolean           @default(false) // e.g. Retained earnings; cannot be deleted
-  createdAt       DateTime          @default(now())
-  company         Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  parent          Account?          @relation("SubAccounts", fields: [parentId], references: [id])
-  children        Account[]         @relation("SubAccounts")
+  isActive        Boolean                   @default(true)
+  isSystem        Boolean                   @default(false) // e.g. Retained earnings; cannot be deleted
+  createdAt       DateTime                  @default(now())
+  company         Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  parent          Account?                  @relation("SubAccounts", fields: [parentId], references: [id])
+  children        Account[]                 @relation("SubAccounts")
   lines           JournalLine[]
-  itemsIncome     Item[]            @relation("ItemIncome")
-  itemsExpense    Item[]            @relation("ItemExpense")
+  itemsIncome     Item[]                    @relation("ItemIncome")
+  itemsExpense    Item[]                    @relation("ItemExpense")
   taxRates        TaxRate[]
   invoiceLines    InvoiceLine[]
   billLines       BillLine[]
@@ -135,12 +144,18 @@ model Account {
   depositsTo      Payment[]
   paidFromBills   BillPayment[]
   paidFromExp     Expense[]
-  bankTxns        BankTransaction[] @relation("BankTxnAccount")
-  categorized     BankTransaction[] @relation("BankTxnCategory")
+  bankTxns        BankTransaction[]         @relation("BankTxnAccount")
+  categorized     BankTransaction[]         @relation("BankTxnCategory")
   bankImports     BankImport[]
-  rulesFor        BankRule[]        @relation("RuleBank")
-  rulesCategory   BankRule[]        @relation("RuleCategory")
+  rulesFor        BankRule[]                @relation("RuleBank")
+  rulesCategory   BankRule[]                @relation("RuleCategory")
   reconciliations Reconciliation[]
+  payrollWages    PayrollSettings[]         @relation("PayrollWages")
+  payrollEmpTax   PayrollSettings[]         @relation("PayrollEmployerTax")
+  payrollLiab     PayrollSettings[]         @relation("PayrollLiability")
+  payrollFrom     PayrollSettings[]         @relation("PayrollPayFrom")
+  payRuns         PayRun[]
+  liabilityPays   PayrollLiabilityPayment[]
 
   @@unique([companyId, code])
   @@index([companyId, type])
@@ -216,7 +231,7 @@ enum DocStatus {
 }
 
 model Customer {
-  id             String    @id @default(cuid())
+  id             String      @id @default(cuid())
   companyId      String
   displayName    String
   companyName    String?
@@ -225,11 +240,13 @@ model Customer {
   billingAddress String?
   terms          Int? // days; null = company default
   notes          String?
-  isActive       Boolean   @default(true)
-  createdAt      DateTime  @default(now())
-  company        Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  isActive       Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+  company        Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
   invoices       Invoice[]
   payments       Payment[]
+  projects       Project[]
+  timeEntries    TimeEntry[]
 
   @@unique([companyId, displayName])
 }
@@ -277,6 +294,7 @@ model Item {
   incomeAccount    Account       @relation("ItemIncome", fields: [incomeAccountId], references: [id])
   expenseAccount   Account?      @relation("ItemExpense", fields: [expenseAccountId], references: [id])
   invoiceLines     InvoiceLine[]
+  timeEntries      TimeEntry[]
 
   @@unique([companyId, name])
 }
@@ -316,6 +334,9 @@ model Invoice {
   customer       Customer             @relation(fields: [customerId], references: [id])
   lines          InvoiceLine[]
   applications   PaymentApplication[]
+  projectId      String?
+  timeEntries    TimeEntry[]
+  project        Project?             @relation(fields: [projectId], references: [id])
 
   @@unique([companyId, number])
   @@index([companyId, date])
@@ -392,6 +413,8 @@ model Bill {
   vendor         Vendor                   @relation(fields: [vendorId], references: [id])
   lines          BillLine[]
   applications   BillPaymentApplication[]
+  projectId      String?
+  project        Project?                 @relation(fields: [projectId], references: [id])
 
   @@index([companyId, date])
 }
@@ -459,6 +482,8 @@ model Expense {
   paymentAccount   Account       @relation(fields: [paymentAccountId], references: [id])
   lines            ExpenseLine[]
   receipts         Receipt[]
+  projectId        String?
+  project          Project?      @relation(fields: [projectId], references: [id])
 
   @@index([companyId, date])
 }
@@ -644,4 +669,274 @@ model SavedReport {
   company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@unique([companyId, name])
+}
+
+// ---------------------------------------------------------------- Part 4: payroll
+
+enum PayFrequency {
+  WEEKLY
+  BIWEEKLY
+  SEMIMONTHLY
+  MONTHLY
+}
+
+enum PayType {
+  SALARY
+  HOURLY
+}
+
+enum PayrollItemKind {
+  EMPLOYEE_TAX // withheld from the employee's pay, owed to the tax office
+  EMPLOYER_TAX // paid by the company on top of gross pay
+  DEDUCTION // withheld from pay for something else (benefits, pension)
+}
+
+/**
+ * How a company runs payroll: which accounts it posts to and how often it pays.
+ */
+model PayrollSettings {
+  companyId            String       @id
+  frequency            PayFrequency @default(BIWEEKLY)
+  wagesAccountId       String
+  employerTaxAccountId String
+  liabilityAccountId   String
+  defaultPayFromId     String
+  nextPayRunNumber     Int          @default(1)
+  company              Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  wagesAccount         Account      @relation("PayrollWages", fields: [wagesAccountId], references: [id])
+  employerTaxAccount   Account      @relation("PayrollEmployerTax", fields: [employerTaxAccountId], references: [id])
+  liabilityAccount     Account      @relation("PayrollLiability", fields: [liabilityAccountId], references: [id])
+  defaultPayFrom       Account      @relation("PayrollPayFrom", fields: [defaultPayFromId], references: [id])
+}
+
+/**
+ * A tax or deduction worked out as a percentage of gross pay, optionally up to a yearly wage cap.
+ */
+model PayrollItem {
+  id            String          @id @default(cuid())
+  companyId     String
+  name          String
+  kind          PayrollItemKind
+  rateBps       Int // basis points of gross pay
+  annualWageCap BigInt? // stop once the employee's gross this year passes this
+  isActive      Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  company       Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
+}
+
+model Employee {
+  id           String      @id @default(cuid())
+  companyId    String
+  firstName    String
+  lastName     String
+  email        String?
+  phone        String?
+  address      String?
+  jobTitle     String?
+  payType      PayType     @default(SALARY)
+  payRate      BigInt // yearly salary, or hourly rate, in minor units
+  defaultHours BigInt? // thousandths of an hour per pay period, hourly staff
+  startDate    DateTime    @db.Date
+  isActive     Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  company      Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  payStubs     PayStub[]
+  timeEntries  TimeEntry[]
+
+  @@index([companyId, isActive])
+}
+
+model PayRun {
+  id               String    @id @default(cuid())
+  companyId        String
+  number           Int
+  periodStart      DateTime  @db.Date
+  periodEnd        DateTime  @db.Date
+  payDate          DateTime  @db.Date
+  payFromAccountId String
+  gross            BigInt
+  employeeTaxes    BigInt
+  deductions       BigInt
+  employerTaxes    BigInt
+  net              BigInt
+  status           DocStatus @default(POSTED)
+  journalEntryId   String    @unique
+  createdById      String
+  createdAt        DateTime  @default(now())
+  company          Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  payFromAccount   Account   @relation(fields: [payFromAccountId], references: [id])
+  stubs            PayStub[]
+
+  @@unique([companyId, number])
+  @@index([companyId, payDate])
+}
+
+/**
+ * One employee's pay in a pay run. `items` keeps the breakdown: [{ name, kind, rateBps, amount }].
+ */
+model PayStub {
+  id            String   @id @default(cuid())
+  payRunId      String
+  employeeId    String
+  payType       PayType
+  hours         BigInt? // thousandths
+  rate          BigInt
+  gross         BigInt
+  employeeTaxes BigInt
+  deductions    BigInt
+  employerTaxes BigInt
+  net           BigInt
+  items         Json
+  payRun        PayRun   @relation(fields: [payRunId], references: [id], onDelete: Cascade)
+  employee      Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([payRunId, employeeId])
+  @@index([employeeId])
+}
+
+/**
+ * Paying the tax office (or benefit provider) what payroll has withheld and owes.
+ */
+model PayrollLiabilityPayment {
+  id               String    @id @default(cuid())
+  companyId        String
+  date             DateTime  @db.Date
+  amount           BigInt
+  payFromAccountId String
+  payee            String?
+  memo             String?
+  status           DocStatus @default(POSTED)
+  journalEntryId   String    @unique
+  createdById      String
+  createdAt        DateTime  @default(now())
+  company          Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  payFromAccount   Account   @relation(fields: [payFromAccountId], references: [id])
+
+  @@index([companyId, date])
+}
+
+// ---------------------------------------------------------------- Part 4: projects and time
+
+enum ProjectStatus {
+  ACTIVE
+  COMPLETED
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  companyId   String
+  name        String
+  customerId  String?
+  status      ProjectStatus @default(ACTIVE)
+  hourlyRate  BigInt? // default billing rate for time on this project
+  budget      BigInt?
+  notes       String?
+  createdAt   DateTime      @default(now())
+  company     Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer    Customer?     @relation(fields: [customerId], references: [id])
+  invoices    Invoice[]
+  bills       Bill[]
+  expenses    Expense[]
+  timeEntries TimeEntry[]
+
+  @@unique([companyId, name])
+}
+
+/**
+ * Time someone worked. Billable time with a customer can be turned into an invoice once.
+ */
+model TimeEntry {
+  id          String    @id @default(cuid())
+  companyId   String
+  date        DateTime  @db.Date
+  minutes     Int
+  personName  String
+  userId      String? // who logged it
+  employeeId  String?
+  customerId  String?
+  projectId   String?
+  itemId      String? // service it's billed as
+  description String?
+  billable    Boolean   @default(false)
+  rate        BigInt? // billing rate per hour
+  invoiceId   String?
+  createdAt   DateTime  @default(now())
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee    Employee? @relation(fields: [employeeId], references: [id])
+  customer    Customer? @relation(fields: [customerId], references: [id])
+  project     Project?  @relation(fields: [projectId], references: [id])
+  item        Item?     @relation(fields: [itemId], references: [id])
+  invoice     Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, date])
+  @@index([invoiceId])
+}
+
+// ---------------------------------------------------------------- Part 4: API and webhooks
+
+enum ApiScope {
+  READ
+  WRITE
+}
+
+/**
+ * A key for the public API. Only a SHA-256 hash of the secret is stored; the key is shown once.
+ */
+model ApiKey {
+  id            String    @id @default(cuid())
+  companyId     String
+  name          String
+  prefix        String // first characters, to recognise the key
+  hash          String    @unique
+  scope         ApiScope  @default(READ)
+  createdById   String
+  createdByName String
+  lastUsedAt    DateTime?
+  revokedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  company       Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+model WebhookEndpoint {
+  id         String            @id @default(cuid())
+  companyId  String
+  url        String
+  secret     String // used to sign each delivery (HMAC-SHA256)
+  events     String[] // event names, or "*" for all
+  isActive   Boolean           @default(true)
+  createdAt  DateTime          @default(now())
+  company    Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  deliveries WebhookDelivery[]
+
+  @@index([companyId])
+}
+
+enum DeliveryStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+/**
+ * Outbox: written in the same transaction as the change, sent after it commits.
+ */
+model WebhookDelivery {
+  id           String          @id @default(cuid())
+  endpointId   String
+  event        String
+  payload      Json
+  status       DeliveryStatus  @default(PENDING)
+  attempts     Int             @default(0)
+  responseCode Int?
+  error        String?
+  lastTriedAt  DateTime?
+  createdAt    DateTime        @default(now())
+  endpoint     WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([endpointId, createdAt])
+  @@index([status, createdAt])
 }

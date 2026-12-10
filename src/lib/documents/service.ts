@@ -53,6 +53,17 @@ async function currencyOf(tx: Tx, companyId: string) {
   return (await tx.company.findUniqueOrThrow({ where: { id: companyId }, select: { currency: true } })).currency;
 }
 
+
+/** A project to tag a document with: must exist, be active and (for a customer document) belong to that customer. */
+async function projectFor(tx: Tx, companyId: string, projectId: string | null | undefined, customerId?: string) {
+  if (!projectId) return null;
+  const p = await tx.project.findFirst({ where: { id: projectId, companyId } });
+  if (!p) throw new LedgerError("That project doesn't exist.");
+  if (p.status !== "ACTIVE") throw new LedgerError(`${p.name} is completed. Reopen it to add to it.`);
+  if (customerId && p.customerId && p.customerId !== customerId) throw new LedgerError(`${p.name} is for a different customer.`);
+  return p;
+}
+
 // ---------------------------------------------------------------- contacts
 
 export interface ContactInput {
@@ -182,16 +193,23 @@ export interface InvoiceInput {
   date: Date;
   dueDate?: Date | null;
   memo?: string | null;
+  projectId?: string | null;
   lines: InvoiceLineInput[];
 }
 
 export async function createInvoice(companyId: string, actor: Actor, input: InvoiceInput) {
-  return db.$transaction(async (tx) => {
+  return db.$transaction((tx) => createInvoiceTx(tx, companyId, actor, input));
+}
+
+/** Create an invoice inside a caller's transaction (used when billing time). */
+export async function createInvoiceTx(tx: Tx, companyId: string, actor: Actor, input: InvoiceInput) {
+  {
     const company = await tx.company.findUniqueOrThrow({ where: { id: companyId } });
     const customer = await tx.customer.findFirst({ where: { id: input.customerId, companyId } });
     if (!customer) throw new LedgerError("Choose a customer.");
     if (!customer.isActive) throw new LedgerError(`${customer.displayName} is inactive.`);
     if (input.lines.length === 0) throw new LedgerError("Add at least one line to the invoice.");
+    const project = await projectFor(tx, companyId, input.projectId, customer.id);
 
     const priced = [];
     for (const [i, l] of input.lines.entries()) {
@@ -243,6 +261,7 @@ export async function createInvoice(companyId: string, actor: Actor, input: Invo
         date: toLedgerDate(input.date),
         dueDate: toLedgerDate(dueDate),
         memo: input.memo || null,
+        projectId: project?.id ?? null,
         ...totals,
         journalEntryId: entry.id,
         createdById: actor.userId,
@@ -269,7 +288,7 @@ export async function createInvoice(companyId: string, actor: Actor, input: Invo
       after: invoice,
     });
     return invoice;
-  });
+  }
 }
 
 function quantityDecimal(milli: bigint): Prisma.Decimal | string {
@@ -286,6 +305,8 @@ export async function voidInvoice(companyId: string, actor: Actor, invoiceId: st
     if (inv.amountPaid > 0n) throw new LedgerError("This invoice has payments. Void those payments first.");
     await reverseEntryTx(tx, companyId, actor, inv.journalEntryId, { memo: `Void of invoice ${inv.number}` });
     const after = await tx.invoice.update({ where: { id: inv.id }, data: { status: "VOID" } });
+    // Time billed on this invoice can be billed again.
+    await tx.timeEntry.updateMany({ where: { invoiceId: inv.id }, data: { invoiceId: null } });
     await audit(tx, companyId, actor, { action: "invoice.void", entityType: "Invoice", entityId: inv.id, summary: `Voided invoice ${inv.number}`, before: { status: inv.status }, after: { status: after.status } });
     return after;
   });
@@ -385,6 +406,7 @@ export interface BillInput {
   date: Date;
   dueDate?: Date | null;
   memo?: string | null;
+  projectId?: string | null;
   lines: AccountAmount[];
 }
 
@@ -405,6 +427,7 @@ export async function createBill(companyId: string, actor: Actor, input: BillInp
     if (!vendor) throw new LedgerError("Choose a vendor.");
     if (!vendor.isActive) throw new LedgerError(`${vendor.displayName} is inactive.`);
     const lines = await checkSpendLines(tx, companyId, input.lines);
+    const project = await projectFor(tx, companyId, input.projectId);
     const total = lines.reduce((s, l) => s + l.amount, 0n);
     const ap = await systemAccount(tx, companyId, "Accounts payable");
     const label = `Bill${input.billNumber ? ` ${input.billNumber}` : ""} · ${vendor.displayName}`;
@@ -425,6 +448,7 @@ export async function createBill(companyId: string, actor: Actor, input: BillInp
         date: toLedgerDate(input.date),
         dueDate: toLedgerDate(dueDate),
         memo: input.memo || null,
+        projectId: project?.id ?? null,
         total,
         journalEntryId: entry.id,
         createdById: actor.userId,
@@ -536,6 +560,7 @@ export interface ExpenseInput {
   paymentAccountId: string;
   reference?: string | null;
   memo?: string | null;
+  projectId?: string | null;
   lines: AccountAmount[];
 }
 
@@ -546,6 +571,7 @@ export async function createExpense(companyId: string, actor: Actor, input: Expe
     if (input.vendorId && !vendor) throw new LedgerError("That vendor doesn't exist.");
     const from = await payAccount(tx, companyId, input.paymentAccountId);
     const lines = await checkSpendLines(tx, companyId, input.lines);
+    const project = await projectFor(tx, companyId, input.projectId);
     const total = lines.reduce((s, l) => s + l.amount, 0n);
     const label = vendor ? `Expense · ${vendor.displayName}` : "Expense";
     const entry = await postEntryTx(tx, companyId, actor, {
@@ -563,6 +589,7 @@ export async function createExpense(companyId: string, actor: Actor, input: Expe
         paymentAccountId: from.id,
         reference: input.reference || null,
         memo: input.memo || null,
+        projectId: project?.id ?? null,
         total,
         journalEntryId: entry.id,
         createdById: actor.userId,

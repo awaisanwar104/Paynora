@@ -7,7 +7,9 @@ export type Permission =
   | "books.close" // set the lock date
   | "audit.view"
   | "team.manage"
-  | "company.manage";
+  | "company.manage"
+  | "payroll.manage" // employees, pay runs and pay stubs (pay is private)
+  | "api.manage"; // API keys and webhooks
 
 const ALL: Permission[] = [
   "ledger.view",
@@ -17,12 +19,14 @@ const ALL: Permission[] = [
   "audit.view",
   "team.manage",
   "company.manage",
+  "payroll.manage",
+  "api.manage",
 ];
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   OWNER: ALL,
   ADMIN: ALL,
-  ACCOUNTANT: ["ledger.view", "ledger.post", "accounts.manage", "books.close", "audit.view"],
+  ACCOUNTANT: ["ledger.view", "ledger.post", "accounts.manage", "books.close", "audit.view", "payroll.manage"],
   STANDARD: ["ledger.view", "ledger.post"],
   READ_ONLY: ["ledger.view"],
 };
@@ -30,7 +34,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
 export const ROLE_LABELS: Record<Role, { label: string; description: string }> = {
   OWNER: { label: "Owner", description: "Full access, including billing and deleting the company." },
   ADMIN: { label: "Admin", description: "Full access to the books, settings and team." },
-  ACCOUNTANT: { label: "Accountant", description: "Books, chart of accounts, closing and audit log. No team or company settings." },
+  ACCOUNTANT: { label: "Accountant", description: "Books, chart of accounts, closing, payroll and audit log. No team, company or API settings." },
   STANDARD: { label: "Standard", description: "Can view the books and post transactions." },
   READ_ONLY: { label: "Read-only", description: "Can view the books and reports. Can't change anything." },
 };

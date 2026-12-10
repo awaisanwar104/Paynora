@@ -94,6 +94,7 @@ const invoicePayload = z.object({
   date: z.string(),
   dueDate: z.string().optional(),
   memo: z.string().max(1000).default(""),
+  projectId: z.string().default(""),
   lines: z.array(z.object({
     itemId: z.string().default(""),
     description: z.string().max(500).default(""),
@@ -124,6 +125,7 @@ export async function createInvoiceAction(_: FormState, form: FormData): Promise
       date: requireDate(p.date),
       dueDate: optionalDate(p.dueDate),
       memo: p.memo || null,
+      projectId: p.projectId || null,
       lines,
     });
     id = inv.id;

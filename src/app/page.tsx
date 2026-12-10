@@ -361,7 +361,7 @@ function Roadmap() {
     ["Part 1", "Foundation and ledger", "Accounts, journal entries, reports, roles, audit log, close the books.", "Live"],
     ["Part 2", "Sales and expenses", "Invoices, payments received, bills, vendors, expenses, sales tax and aging reports.", "Live"],
     ["Part 3", "Banking and reports", "Statement import, suggested categories and rules, receipts, reconciliation, cash flow and custom reports.", "Live"],
-    ["Part 4", "Payroll and platform", "Payroll, projects, time tracking, public API, integrations and mobile.", "Next"],
+    ["Part 4", "Payroll and platform", "Payroll and pay stubs, projects and time tracking, a public API, signed webhooks, and an app that installs on your phone.", "Live"],
   ];
   return (
     <section id="roadmap" className="scroll-mt-20 py-28">

@@ -10,7 +10,7 @@ export default async function SettingsPage() {
   const c = ctx.company;
   return (
     <>
-      <PageHeader title="Settings" description="Company details, closing the books, and your team." actions={<Link href="/settings/team" className="pn-btn pn-btn-secondary">Team and roles</Link>} />
+      <PageHeader title="Settings" description="Company details, closing the books, and your team." actions={<><Link href="/settings/team" className="pn-btn pn-btn-secondary">Team and roles</Link>{ctx.can("api.manage") && <><Link href="/settings/api" className="pn-btn pn-btn-secondary">API keys</Link><Link href="/settings/webhooks" className="pn-btn pn-btn-secondary">Webhooks</Link></>}</>} />
       <div className="grid max-w-[760px] gap-6">
         <section className="pn-card p-6">
           <h2 className="mb-1 text-[20px] leading-[30px]">Company</h2>

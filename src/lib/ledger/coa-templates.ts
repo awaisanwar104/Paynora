@@ -46,6 +46,7 @@ const BASE: TemplateAccount[] = [
   { code: "6700", name: "Travel", type: "EXPENSE", detailType: "Travel" },
   { code: "6800", name: "Utilities", type: "EXPENSE", detailType: "Utilities" },
   { code: "6900", name: "Wages & salaries", type: "EXPENSE", detailType: "Payroll expenses" },
+  { code: "6910", name: "Payroll taxes", type: "EXPENSE", detailType: "Payroll expenses" },
 ];
 
 const INDUSTRY_EXTRAS: Record<string, TemplateAccount[]> = {

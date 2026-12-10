@@ -8,6 +8,9 @@ import { fiscalYearStart } from "../dates";
 import { AGING_BUCKETS, agingBucket } from "../documents/calc";
 import { payablesAging, receivablesAging } from "../documents/service";
 import { periods, resolveAsOf, resolveRange, type RangeParams } from "./range";
+import type { Permission } from "../permissions";
+import { formatDuration, projectFigures } from "../projects/service";
+import { payrollSummary } from "../payroll/service";
 
 export type Cell = bigint | string | null;
 export interface ReportRow { label: string; cells: Cell[]; kind?: "section" | "row" | "total" | "grand"; indent?: boolean; href?: string }
@@ -25,8 +28,12 @@ export const REPORT_KINDS = {
   "expenses-by-vendor": { title: "Expenses by vendor", text: "Spending per vendor or payee: bills, expenses and bank lines.", dates: "range", options: [] },
   "ar-aging": { title: "Receivables aging", text: "Unpaid invoices by customer, grouped by days past due.", dates: "none", options: [] },
   "ap-aging": { title: "Payables aging", text: "Unpaid bills by vendor, grouped by days past due.", dates: "none", options: [] },
+  "project-profitability": { title: "Project profitability", text: "Income, costs and estimated labour per project, and what each one earns.", dates: "none", options: [] },
+  "payroll-summary": { title: "Payroll summary", text: "Gross pay, taxes, deductions and net pay per employee for a period.", dates: "range", options: [] },
 } as const;
 export type ReportKind = keyof typeof REPORT_KINDS;
+/** Reports that need more than ledger.view: pay is private. */
+export const REPORT_PERMISSION: Partial<Record<ReportKind, Permission>> = { "payroll-summary": "payroll.manage" };
 export const isReportKind = (k: string): k is ReportKind => k in REPORT_KINDS;
 
 const dayBefore = (d: Date) => new Date(d.getTime() - 86_400_000);
@@ -44,6 +51,8 @@ export async function buildReport(kind: ReportKind, company: Company, p: Params,
     case "expenses-by-vendor": return expensesByVendorReport(company, resolveRange(p, t, fy));
     case "ar-aging": return agingReport(company, "ar", t);
     case "ap-aging": return agingReport(company, "ap", t);
+    case "project-profitability": return projectReport(company);
+    case "payroll-summary": return payrollReport(company, resolveRange(p, t, fy));
   }
 }
 
@@ -254,4 +263,36 @@ export function reportCsv(r: Report, currency: string): string {
   const cell = (c: Cell) => (c === null ? "" : typeof c === "bigint" ? formatAmount(c, currency).replace(/,/g, "") : c);
   const lines = [[r.title], [r.subtitle], [], ["", ...r.columns], ...r.rows.map((row) => [(row.indent ? "  " : "") + row.label, ...row.cells.map(cell)])];
   return "﻿" + lines.map((l) => l.map((x) => esc(String(x))).join(",")).join("\r\n") + "\r\n";
+}
+
+// ---------------------------------------------------------------- projects and payroll
+
+async function projectReport(c: Company): Promise<Report> {
+  const rows = await projectFigures(c.id);
+  const sum = (k: "income" | "costs" | "laborCost" | "profit") => rows.reduce((s, r) => s + r[k], 0n);
+  const minutes = rows.reduce((s, r) => s + r.minutes, 0);
+  return {
+    title: "Project profitability",
+    subtitle: "All projects to date",
+    columns: ["Income", "Costs", "Labour", "Profit", "Hours"],
+    rows: [
+      ...rows.map((r): ReportRow => ({ label: `${r.name}${r.customer ? ` · ${r.customer}` : ""}${r.status === "COMPLETED" ? " (completed)" : ""}`, cells: [r.income, r.costs, r.laborCost, r.profit, formatDuration(r.minutes)], href: `/projects/${r.id}` })),
+      { label: "Total", cells: [sum("income"), sum("costs"), sum("laborCost"), sum("profit"), formatDuration(minutes)], kind: "grand" },
+    ],
+    note: "Income is invoiced amounts before tax; costs are bills and expenses tagged to the project. Labour is estimated from employees' pay rates for the time they logged.",
+  };
+}
+
+async function payrollReport(c: Company, r: { from: Date; to: Date }): Promise<Report> {
+  const rows = await payrollSummary(c.id, r.from, r.to);
+  const sum = (k: "gross" | "employeeTaxes" | "deductions" | "employerTaxes" | "net") => rows.reduce((s, x) => s + x[k], 0n);
+  return {
+    title: "Payroll summary",
+    subtitle: span(r),
+    columns: ["Gross pay", "Employee taxes", "Deductions", "Net pay", "Employer taxes", "Total cost"],
+    rows: [
+      ...rows.map((x): ReportRow => ({ label: x.name, cells: [x.gross, x.employeeTaxes, x.deductions, x.net, x.employerTaxes, x.gross + x.employerTaxes] })),
+      { label: "Total", cells: [sum("gross"), sum("employeeTaxes"), sum("deductions"), sum("net"), sum("employerTaxes"), sum("gross") + sum("employerTaxes")], kind: "grand" },
+    ],
+  };
 }

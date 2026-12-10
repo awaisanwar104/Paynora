@@ -10,8 +10,10 @@ export const NAV: NavItem[] = [
   { href: "/banking", label: "Banking" },
   { href: "/sales", label: "Sales" },
   { href: "/expenses", label: "Expenses" },
+  { href: "/projects", label: "Projects" },
+  { href: "/time", label: "Time" },
+  { href: "/payroll", label: "Payroll" },
   { href: "/reports", label: "Reports" },
-  { href: "/payroll", label: "Payroll", soon: "Part 4" },
   { href: "/taxes", label: "Taxes" },
   { href: "/accounts", label: "Chart of accounts" },
   { href: "/journal", label: "Journal entries" },
@@ -19,10 +21,10 @@ export const NAV: NavItem[] = [
   { href: "/settings", label: "Settings" },
 ];
 
-export function Sidebar({ hidden = [] }: { hidden?: string[] }) {
+export function Sidebar({ hidden = [], onNavigate }: { hidden?: string[]; onNavigate?: () => void }) {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="flex h-full flex-col gap-0.5 bg-midnight px-3 py-4 text-on-midnight-muted">
+    <nav aria-label="Main" className="flex h-full flex-col gap-0.5 overflow-y-auto bg-midnight px-3 py-4 text-on-midnight-muted" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) onNavigate?.(); }}>
       <Link href="/dashboard" className="mb-4 flex items-center gap-2 px-2 text-[19px] font-bold tracking-tight text-on-midnight">
         <LogoMark size={26} /> paynora
       </Link>
