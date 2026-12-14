@@ -11,7 +11,7 @@ export default async function NewCustomerPage() {
     <div className="max-w-[720px]">
       <PageHeader title="New vendor" />
       <div className="pn-card p-6">
-        <ContactForm action={saveVendorAction} kind="vendor" defaultTerms={ctx.company.defaultTerms} submitLabel="Create vendor" />
+        <ContactForm action={saveVendorAction} kind="vendor" defaultTerms={ctx.company.defaultTerms} home={ctx.company.currency} submitLabel="Create vendor" />
       </div>
     </div>
   );

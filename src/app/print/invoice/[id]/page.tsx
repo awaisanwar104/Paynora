@@ -12,7 +12,7 @@ export default async function PrintInvoice({ params }: { params: Promise<{ id: s
   return (
     <div className="min-h-screen bg-sunken py-8 print:bg-white print:py-0">
       <div className="mx-auto mb-4 flex max-w-[820px] justify-end print:hidden"><PrintButton /></div>
-      <div className="mx-auto max-w-[820px] shadow-sm print:shadow-none"><InvoiceDocument inv={inv} company={ctx.company} currency={ctx.company.currency} /></div>
+      <div className="mx-auto max-w-[820px] shadow-sm print:shadow-none"><InvoiceDocument inv={inv} company={ctx.company} currency={inv.currency} /></div>
     </div>
   );
 }

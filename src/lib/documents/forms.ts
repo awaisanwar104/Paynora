@@ -25,6 +25,7 @@ export const contactSchema = z.object({
     return n;
   }),
   notes: opt(1000),
+  currency: z.string().trim().max(3).optional().transform((s) => (s ? s.toUpperCase() : null)),
   isActive: z.string().optional(),
 });
 

@@ -16,7 +16,7 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
       ...(sp.inactive ? {} : { isActive: true }),
       ...(q ? { OR: [{ displayName: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }, { companyName: { contains: q, mode: "insensitive" } }] } : {}),
     },
-    include: { bills: { where: { status: "POSTED" }, select: { total: true, amountPaid: true } } },
+    include: { bills: { where: { status: "POSTED" }, select: { homeTotal: true, homePaid: true } } },
     orderBy: { displayName: "asc" },
   });
   return (
@@ -38,7 +38,7 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
                   <td><Link href={`/expenses/vendors/${v.id}`} className="font-medium hover:text-brand-text">{v.displayName}</Link>{v.companyName && <span className="ml-2 text-muted">{v.companyName}</span>}</td>
                   <td className="text-muted">{v.email}</td>
                   <td className="text-muted">{v.phone}</td>
-                  <td className="pn-num"><Money minor={v.bills.reduce((s, b) => s + b.total - b.amountPaid, 0n)} currency={cur} /></td>
+                  <td className="pn-num"><Money minor={v.bills.reduce((s, b) => s + b.homeTotal - b.homePaid, 0n)} currency={cur} /></td>
                 </tr>
               ))}
             </tbody>

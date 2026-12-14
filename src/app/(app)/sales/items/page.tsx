@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { formatQuantity } from "@/lib/documents/calc";
+import { isLow } from "@/lib/inventory/calc";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { EmptyState, Money, PageHeader } from "@/components/page-header";
@@ -38,15 +40,16 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
       ) : (
         <div className="pn-card overflow-hidden">
           <table className="pn-table">
-            <thead><tr><th>Name</th><th>Type</th><th>SKU</th><th>Income account</th><th>Taxable</th><th className="pn-num">Price</th></tr></thead>
+            <thead><tr><th>Name</th><th>Type</th><th>SKU</th><th>Income account</th><th>Taxable</th><th className="pn-num">On hand</th><th className="pn-num">Price</th></tr></thead>
             <tbody>
               {items.map((i) => (
                 <tr key={i.id} className={i.isActive ? "" : "opacity-60"}>
                   <td><Link href={`/sales/items/${i.id}`} className="font-medium hover:text-brand-text">{i.name}</Link></td>
-                  <td className="text-muted">{i.type === "SERVICE" ? "Service" : "Product"}</td>
+                  <td className="text-muted">{i.type === "SERVICE" ? "Service" : i.type === "INVENTORY" ? "Stock" : "Product"}</td>
                   <td className="font-mono text-[13px] text-muted">{i.sku}</td>
                   <td className="text-muted">{i.incomeAccount.name}</td>
                   <td className="text-muted">{i.taxable ? "Yes" : "No"}</td>
+                  <td className={`pn-num ${isLow(i) ? "font-semibold text-danger" : ""}`}>{i.type === "INVENTORY" ? formatQuantity(i.qtyOnHand) : ""}</td>
                   <td className="pn-num">{i.salesPrice != null ? <Money minor={i.salesPrice} currency={cur} /> : ""}</td>
                 </tr>
               ))}

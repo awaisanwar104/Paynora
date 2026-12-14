@@ -15,7 +15,7 @@ export default async function ExpensePage({ params, searchParams }: { params: Pr
   const cur = ctx.company.currency;
   const x = await db.expense.findFirst({
     where: { id, companyId: ctx.company.id },
-    include: { vendor: true, paymentAccount: true, lines: { orderBy: { position: "asc" }, include: { account: { select: { code: true, name: true } } } }, receipts: { select: { id: true, fileName: true } } },
+    include: { vendor: true, paymentAccount: true, lines: { orderBy: { position: "asc" }, include: { account: { select: { code: true, name: true } }, item: { select: { name: true } } } }, receipts: { select: { id: true, fileName: true } } },
   });
   if (!x) notFound();
   return (

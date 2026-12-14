@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { todayISO } from "@/lib/dates";
 import { PageHeader } from "@/components/page-header";
 import { EntryForm } from "./entry-form";
+import { tagOptions } from "@/lib/documents/form-data";
 
 export const metadata = { title: "New journal entry" };
 
@@ -21,7 +22,7 @@ export default async function NewEntryPage() {
           <>Record a transaction with balanced debits and credits.{ctx.company.lockDate && <> Books are locked through {ctx.company.lockDate.toISOString().slice(0, 10)}.</>}</>
         }
       />
-      <EntryForm accounts={accounts} currency={ctx.company.currency} today={todayISO()} />
+      <EntryForm accounts={accounts} currency={ctx.company.currency} today={todayISO()} {...(await tagOptions(ctx.company.id))} />
     </>
   );
 }

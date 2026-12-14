@@ -11,6 +11,9 @@ export default async function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" description="Company details, closing the books, and your team." actions={<><Link href="/settings/team" className="pn-btn pn-btn-secondary">Team and roles</Link>{ctx.can("api.manage") && <><Link href="/settings/api" className="pn-btn pn-btn-secondary">API keys</Link><Link href="/settings/webhooks" className="pn-btn pn-btn-secondary">Webhooks</Link></>}</>} />
+      <nav aria-label="More settings" className="mb-6 flex max-w-[760px] flex-wrap gap-2">
+        {[["/settings/security", "Two-step login"], ["/settings/tracking", "Classes and locations"], ["/settings/currencies", "Currencies"], ["/settings/budgets", "Budgets"], ["/settings/import", "Import lists"], ["/recurring", "Recurring"], ["/sales/late-fees", "Late fees"]].map(([h, l]) => <Link key={h} href={h} className="pn-btn pn-btn-sm pn-btn-secondary">{l}</Link>)}
+      </nav>
       <div className="grid max-w-[760px] gap-6">
         <section className="pn-card p-6">
           <h2 className="mb-1 text-[20px] leading-[30px]">Company</h2>

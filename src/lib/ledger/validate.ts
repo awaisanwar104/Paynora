@@ -5,6 +5,8 @@ export interface LineInput {
   debit: bigint; // minor units, >= 0
   credit: bigint; // minor units, >= 0
   description?: string | null;
+  classId?: string | null; // tracking tags (Part 5)
+  locationId?: string | null;
 }
 
 export interface EntryInput {

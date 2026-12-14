@@ -3,6 +3,7 @@ import { useActionState, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FormMessage, SubmitButton, type FormState } from "@/components/form";
 import { formatAmount, parseAmount } from "@/lib/money";
+import { FxField, type SavedRates } from "./doc-extras";
 
 export type OpenDoc = { id: string; label: string; date: string; dueDate: string; total: string; open: string; openMinor: string };
 type Party = { id: string; displayName: string };
@@ -13,10 +14,11 @@ type Acct = { id: string; label: string };
  * open documents, adjust amounts. The payment amount is the sum of what is applied.
  */
 export function ApplyForm({
-  kind, parties, partyId, docs, accounts, currency, today, preselect, action,
+  kind, parties, partyId, docs, accounts, currency, today, preselect, action, home = currency, savedRates = {},
 }: {
   kind: "payment" | "billpayment"; parties: Party[]; partyId?: string; docs: OpenDoc[]; accounts: Acct[];
   currency: string; today: string; preselect?: string; action: (s: FormState, f: FormData) => Promise<FormState>;
+  home?: string; savedRates?: SavedRates;
 }) {
   const router = useRouter();
   const [state, formAction] = useActionState(action, undefined);
@@ -27,6 +29,7 @@ export function ApplyForm({
   const [method, setMethod] = useState("");
   const [reference, setReference] = useState("");
   const [memo, setMemo] = useState("");
+  const [fxRate, setFxRate] = useState("");
   const [amounts, setAmounts] = useState<Record<string, string>>(() =>
     Object.fromEntries(docs.map((d) => [d.id, preselect ? (d.id === preselect ? d.open : "") : docs.length === 1 ? d.open : ""])),
   );
@@ -45,8 +48,8 @@ export function ApplyForm({
 
   const applications = docs.map((d) => ({ docId: d.id, amount: amounts[d.id] ?? "" })).filter((a) => a.amount.trim());
   const payload = isPay
-    ? { customerId: partyId ?? "", date, amount: formatAmount(total, currency), depositAccountId: accountId, method, reference, memo, applications }
-    : { vendorId: partyId ?? "", date, amount: formatAmount(total, currency), paymentAccountId: accountId, reference, memo, applications };
+    ? { customerId: partyId ?? "", date, amount: formatAmount(total, currency), depositAccountId: accountId, method, reference, memo, fxRate, applications }
+    : { vendorId: partyId ?? "", date, amount: formatAmount(total, currency), paymentAccountId: accountId, reference, memo, fxRate, applications };
   const allChecked = docs.length > 0 && docs.every((d) => amounts[d.id] === d.open);
 
   return (
@@ -71,6 +74,7 @@ export function ApplyForm({
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
           </select>
         </div>
+        {currency !== home && <FxField currency={currency} home={home} saved={savedRates} value={fxRate} onChange={setFxRate} />}
         {isPay && (
           <div>
             <label className="pn-label" htmlFor="method">Method <span className="font-normal text-muted">(optional)</span></label>

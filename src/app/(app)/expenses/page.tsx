@@ -29,8 +29,8 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
   const rows = all.map((b) => ({ ...b, state: docState(b, today) }));
   const filter = FILTERS.find((f) => f.key === sp.show) ?? FILTERS[0];
   const shown = rows.filter((r) => filter.states.includes(r.state));
-  const sum = (s: DocState[]) => rows.filter((r) => s.includes(r.state)).reduce((t, r) => t + r.total - r.amountPaid, 0n);
-  const dueSoon = rows.filter((r) => ["OPEN", "PARTIAL"].includes(r.state) && r.dueDate.getTime() - today.getTime() < 7 * 86_400_000).reduce((t, r) => t + r.total - r.amountPaid, 0n);
+  const sum = (s: DocState[]) => rows.filter((r) => s.includes(r.state)).reduce((t, r) => t + r.homeTotal - r.homePaid, 0n);
+  const dueSoon = rows.filter((r) => ["OPEN", "PARTIAL"].includes(r.state) && r.dueDate.getTime() - today.getTime() < 7 * 86_400_000).reduce((t, r) => t + r.homeTotal - r.homePaid, 0n);
   const canPost = ctx.can("ledger.post");
   return (
     <>
@@ -70,8 +70,8 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
                   <td className="text-muted">{formatDate(b.date)}</td>
                   <td className="text-muted">{formatDate(b.dueDate)}</td>
                   <td><StatusBadge state={b.state} /></td>
-                  <td className="pn-num"><Money minor={b.total} currency={cur} /></td>
-                  <td className="pn-num">{b.state === "VOID" ? "" : <Money minor={b.total - b.amountPaid} currency={cur} />}</td>
+                  <td className="pn-num"><Money minor={b.total} currency={b.currency} /></td>
+                  <td className="pn-num">{b.state === "VOID" ? "" : <Money minor={b.total - b.amountPaid} currency={b.currency} />}</td>
                   <td className="text-right">{canPost && ["OPEN", "PARTIAL", "OVERDUE"].includes(b.state) && <Link href={`/expenses/pay/new?vendor=${b.vendorId}&bill=${b.id}`} className="pn-btn pn-btn-ghost pn-btn-sm">Pay</Link>}</td>
                 </tr>
               ))}

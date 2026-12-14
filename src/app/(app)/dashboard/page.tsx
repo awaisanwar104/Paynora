@@ -5,6 +5,8 @@ import { accountBalances, profitAndLoss } from "@/lib/ledger/service";
 import { fiscalYearStart, formatDate, monthStart } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { Money, PageHeader } from "@/components/page-header";
+import { lowStock } from "@/lib/inventory/service";
+import { formatQuantity } from "@/lib/documents/calc";
 
 export const metadata = { title: "Dashboard" };
 
@@ -29,6 +31,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     db.journalEntry.count({ where: { companyId: company.id } }),
     monthlyNet(company.id),
   ]);
+  const [low, due] = await Promise.all([
+    lowStock(company.id),
+    db.recurringTemplate.findMany({ where: { companyId: company.id, OR: [{ lastError: { not: null } }] }, select: { id: true, name: true, lastError: true }, take: 3 }),
+  ]);
 
   const cash = balances
     .filter((b) => b.type === "ASSET" && (b.detailType === "Bank" || b.detailType === "Cash"))
@@ -51,6 +57,18 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       />
       {sp.denied && (
         <div role="alert" className="pn-alert pn-alert-error mb-6">Your role doesn&apos;t allow that. Ask an owner or admin for access.</div>
+      )}
+      {(low.length > 0 || due.length > 0) && (
+        <section className="pn-card mb-6 border-l-4 border-warning p-5" aria-label="Needs attention">
+          {low.length > 0 && (
+            <p><strong>Low stock:</strong>{" "}
+              {low.slice(0, 6).map((i, n) => <span key={i.id}>{n > 0 && ", "}<Link href={`/sales/items/${i.id}`} className="text-brand-text hover:underline">{i.name}</Link> ({formatQuantity(i.qtyOnHand)} left)</span>)}
+              {low.length > 6 && ` and ${low.length - 6} more`}.{" "}
+              {ctx.can("ledger.post") && <Link href="/expenses/purchase-orders/new" className="text-brand-text hover:underline">Order more</Link>}
+            </p>
+          )}
+          {due.map((t) => <p key={t.id} className="mt-1"><strong>Recurring paused:</strong> {t.name}: {t.lastError} <Link href="/recurring" className="text-brand-text hover:underline">Fix</Link></p>)}
+        </section>
       )}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Stat label="Cash in bank" value={<Money minor={cash} currency={cur} />} note="Bank and cash accounts" />

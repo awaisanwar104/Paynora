@@ -362,15 +362,16 @@ function Roadmap() {
     ["Part 2", "Sales and expenses", "Invoices, payments received, bills, vendors, expenses, sales tax and aging reports.", "Live"],
     ["Part 3", "Banking and reports", "Statement import, suggested categories and rules, receipts, reconciliation, cash flow and custom reports.", "Live"],
     ["Part 4", "Payroll and platform", "Payroll and pay stubs, projects and time tracking, a public API, signed webhooks, and an app that installs on your phone.", "Live"],
+    ["Part 5", "Books and controls", "Estimates, credit notes, purchase orders, recurring transactions, inventory, multiple currencies, budgets, fixed assets, two-step login and CSV import.", "Live"],
   ];
   return (
     <section id="roadmap" className="scroll-mt-20 py-28">
       <div className="mx-auto max-w-[1200px] px-6">
         <Reveal className="max-w-[680px]">
           <Eyebrow>Roadmap</Eyebrow>
-          <h2 className="mt-3 font-serif text-[36px] font-black leading-[1.12] tracking-[-0.015em] sm:text-[48px]">Built in the open, in four parts.</h2>
+          <h2 className="mt-3 font-serif text-[36px] font-black leading-[1.12] tracking-[-0.015em] sm:text-[48px]">Built in the open, in five parts.</h2>
         </Reveal>
-        <div className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {parts.map(([p, t, b, s], i) => (
             <Reveal key={p} delay={i * 70} className="h-full">
               <div className={`relative h-full rounded-2xl border p-7 ${s === "Live" ? "border-[#3B3FD8] bg-white shadow-[0_12px_40px_rgba(59,63,216,0.12)]" : "border-[#E5E7EB] bg-white"}`}>

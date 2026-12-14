@@ -17,8 +17,12 @@ model User {
   name         String
   passwordHash String
   createdAt    DateTime     @default(now())
+  totpSecret   String? // encrypted at rest (see lib/two-factor.ts)
+  totpEnabledAt DateTime?
   sessions     Session[]
   memberships  Membership[]
+  recoveryCodes RecoveryCode[]
+  loginChallenges LoginChallenge[]
 }
 
 model Session {
@@ -54,6 +58,18 @@ model Company {
   nextInvoiceNumber    Int                       @default(1001)
   invoicePrefix        String                    @default("INV-")
   defaultTerms         Int                       @default(30) // days until an invoice is due
+  nextEstimateNumber   Int                       @default(1001)
+  nextReceiptNumber    Int                       @default(1001)
+  nextCreditNoteNumber Int                       @default(1001)
+  nextPoNumber         Int                       @default(1001)
+  lateFeeType          String? // FIXED | PERCENT; null = off
+  lateFeeAmount        BigInt? // fixed fee in minor units
+  lateFeeBps           Int? // percentage of the open balance
+  lateFeeGraceDays     Int                       @default(0)
+  lateFeeAccountId     String?
+  lateFeeAuto          Boolean                   @default(false)
+  mileageRate          BigInt? // per unit, minor units
+  mileageUnit          String                    @default("mi") // mi | km
   createdAt            DateTime                  @default(now())
   memberships          Membership[]
   invites              Invite[]
@@ -84,6 +100,20 @@ model Company {
   timeEntries          TimeEntry[]
   apiKeys              ApiKey[]
   webhookEndpoints     WebhookEndpoint[]
+  classes              TrackingClass[]
+  locations            Location[]
+  budgets              Budget[]
+  exchangeRates        ExchangeRate[]
+  estimates            Estimate[]
+  salesReceipts        SalesReceipt[]
+  creditNotes          CreditNote[]
+  purchaseOrders       PurchaseOrder[]
+  vendorCredits        VendorCredit[]
+  recurring            RecurringTemplate[]
+  stockAdjustments     InventoryAdjustment[]
+  fixedAssets          FixedAsset[]
+  depreciationRuns     DepreciationRun[]
+  mileageTrips         MileageTrip[]
 }
 
 model Membership {
@@ -156,6 +186,20 @@ model Account {
   payrollFrom     PayrollSettings[]         @relation("PayrollPayFrom")
   payRuns         PayRun[]
   liabilityPays   PayrollLiabilityPayment[]
+  itemsAsset      Item[]                    @relation("ItemAsset")
+  budgetLines     BudgetLine[]
+  estimateLines   EstimateLine[]
+  receiptLines    SalesReceiptLine[]
+  receiptDeposits SalesReceipt[]
+  creditLines     CreditNoteLine[]
+  refundsFrom     CustomerRefund[]
+  poLines         PurchaseOrderLine[]
+  vendorCreditLines VendorCreditLine[]
+  vendorRefundsTo VendorRefund[]
+  adjustOffsets   InventoryAdjustment[]
+  assetsCost      FixedAsset[]              @relation("AssetCost")
+  assetsAccum     FixedAsset[]              @relation("AssetAccum")
+  assetsExpense   FixedAsset[]              @relation("AssetExpense")
 
   @@unique([companyId, code])
   @@index([companyId, type])
@@ -195,12 +239,18 @@ model JournalLine {
   debit       BigInt          @default(0) // minor units
   credit      BigInt          @default(0) // minor units
   position    Int
+  classId     String?
+  locationId  String?
   entry       JournalEntry    @relation(fields: [entryId], references: [id], onDelete: Cascade)
   account     Account         @relation(fields: [accountId], references: [id])
   cleared     ReconciledLine?
+  class       TrackingClass?  @relation(fields: [classId], references: [id])
+  location    Location?       @relation(fields: [locationId], references: [id])
 
   @@index([accountId])
   @@index([entryId])
+  @@index([classId])
+  @@index([locationId])
 }
 
 model AuditLog {
@@ -240,6 +290,7 @@ model Customer {
   billingAddress String?
   terms          Int? // days; null = company default
   notes          String?
+  currency       String? // null = the company's own currency
   isActive       Boolean     @default(true)
   createdAt      DateTime    @default(now())
   company        Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -247,6 +298,10 @@ model Customer {
   payments       Payment[]
   projects       Project[]
   timeEntries    TimeEntry[]
+  estimates      Estimate[]
+  salesReceipts  SalesReceipt[]
+  creditNotes    CreditNote[]
+  mileageTrips   MileageTrip[]
 
   @@unique([companyId, displayName])
 }
@@ -261,12 +316,15 @@ model Vendor {
   address      String?
   terms        Int?
   notes        String?
+  currency     String? // null = the company's own currency
   isActive     Boolean       @default(true)
   createdAt    DateTime      @default(now())
   company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
   bills        Bill[]
   billPayments BillPayment[]
   expenses     Expense[]
+  purchaseOrders PurchaseOrder[]
+  vendorCredits VendorCredit[]
 
   @@unique([companyId, displayName])
 }
@@ -274,6 +332,7 @@ model Vendor {
 enum ItemType {
   SERVICE
   NON_INVENTORY
+  INVENTORY // stock is counted; sales post cost of goods sold at average cost
 }
 
 model Item {
@@ -289,12 +348,26 @@ model Item {
   expenseAccountId String?
   taxable          Boolean       @default(true)
   isActive         Boolean       @default(true)
+  // Inventory items only. qtyOnHand is in thousandths; stockValue is the total cost of what's on hand.
+  assetAccountId   String?
+  qtyOnHand        BigInt        @default(0)
+  stockValue       BigInt        @default(0)
+  reorderPoint     BigInt? // thousandths
   createdAt        DateTime      @default(now())
   company          Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
   incomeAccount    Account       @relation("ItemIncome", fields: [incomeAccountId], references: [id])
   expenseAccount   Account?      @relation("ItemExpense", fields: [expenseAccountId], references: [id])
+  assetAccount     Account?      @relation("ItemAsset", fields: [assetAccountId], references: [id])
   invoiceLines     InvoiceLine[]
   timeEntries      TimeEntry[]
+  estimateLines    EstimateLine[]
+  receiptLines     SalesReceiptLine[]
+  creditLines      CreditNoteLine[]
+  poLines          PurchaseOrderLine[]
+  billLines        BillLine[]
+  expenseLines     ExpenseLine[]
+  vendorCreditLines VendorCreditLine[]
+  adjustments      InventoryAdjustment[]
 
   @@unique([companyId, name])
 }
@@ -310,6 +383,9 @@ model TaxRate {
   company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
   account      Account       @relation(fields: [accountId], references: [id])
   invoiceLines InvoiceLine[]
+  estimateLines EstimateLine[]
+  receiptLines SalesReceiptLine[]
+  creditLines  CreditNoteLine[]
 
   @@unique([companyId, name])
 }
@@ -325,7 +401,12 @@ model Invoice {
   subtotal       BigInt
   taxTotal       BigInt
   total          BigInt
-  amountPaid     BigInt               @default(0)
+  amountPaid     BigInt               @default(0) // payments and credits applied, in the invoice's currency
+  // Multiple currencies: the totals above are in `currency`; the books are in the company's currency.
+  currency       String
+  fxRate         BigInt               @default(100000000) // company currency per 1 unit, × 10^8
+  homeTotal      BigInt // total in the company's currency, as posted to receivables
+  homePaid       BigInt               @default(0) // receivables relieved so far
   status         DocStatus            @default(POSTED)
   journalEntryId String               @unique
   createdById    String
@@ -337,6 +418,17 @@ model Invoice {
   projectId      String?
   timeEntries    TimeEntry[]
   project        Project?             @relation(fields: [projectId], references: [id])
+  classId        String?
+  locationId     String?
+  class          TrackingClass?       @relation(fields: [classId], references: [id])
+  location       Location?            @relation(fields: [locationId], references: [id])
+  estimate       Estimate?
+  lateFeeForId   String?              @unique // a late-fee invoice points at the overdue invoice
+  lateFeeFor     Invoice?             @relation("LateFee", fields: [lateFeeForId], references: [id])
+  lateFee        Invoice?             @relation("LateFee")
+  recurringId    String?
+  recurring      RecurringTemplate?   @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+  credits        CreditApplication[]
 
   @@unique([companyId, number])
   @@index([companyId, date])
@@ -353,6 +445,7 @@ model InvoiceLine {
   accountId   String // income account
   taxRateId   String?
   taxAmount   BigInt   @default(0)
+  costAmount  BigInt   @default(0) // inventory: cost of goods sold taken out of stock
   position    Int
   invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   item        Item?    @relation(fields: [itemId], references: [id])
@@ -372,6 +465,9 @@ model Payment {
   method           String?
   reference        String?
   memo             String?
+  currency         String
+  fxRate           BigInt               @default(100000000)
+  homeAmount       BigInt // what reached the bank, in the company's currency
   status           DocStatus            @default(POSTED)
   journalEntryId   String               @unique
   createdById      String
@@ -385,10 +481,11 @@ model Payment {
 }
 
 model PaymentApplication {
-  id        String  @id @default(cuid())
-  paymentId String
-  invoiceId String
-  amount    BigInt
+  id         String  @id @default(cuid())
+  paymentId  String
+  invoiceId  String
+  amount     BigInt
+  homeAmount BigInt // receivables relieved, at the invoice's rate
   payment   Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
   invoice   Invoice @relation(fields: [invoiceId], references: [id])
 
@@ -405,6 +502,10 @@ model Bill {
   memo           String?
   total          BigInt
   amountPaid     BigInt                   @default(0)
+  currency       String
+  fxRate         BigInt                   @default(100000000)
+  homeTotal      BigInt
+  homePaid       BigInt                   @default(0)
   status         DocStatus                @default(POSTED)
   journalEntryId String                   @unique
   createdById    String
@@ -415,6 +516,14 @@ model Bill {
   applications   BillPaymentApplication[]
   projectId      String?
   project        Project?                 @relation(fields: [projectId], references: [id])
+  classId        String?
+  locationId     String?
+  class          TrackingClass?           @relation(fields: [classId], references: [id])
+  location       Location?                @relation(fields: [locationId], references: [id])
+  purchaseOrder  PurchaseOrder?
+  recurringId    String?
+  recurring      RecurringTemplate?       @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+  credits        VendorCreditApplication[]
 
   @@index([companyId, date])
 }
@@ -425,9 +534,12 @@ model BillLine {
   accountId   String
   description String?
   amount      BigInt
+  itemId      String? // inventory bought: adds to stock
+  quantity    BigInt? // thousandths
   position    Int
   bill        Bill    @relation(fields: [billId], references: [id], onDelete: Cascade)
   account     Account @relation(fields: [accountId], references: [id])
+  item        Item?   @relation(fields: [itemId], references: [id])
 
   @@index([billId])
 }
@@ -441,6 +553,9 @@ model BillPayment {
   paymentAccountId String
   reference        String?
   memo             String?
+  currency         String
+  fxRate           BigInt                   @default(100000000)
+  homeAmount       BigInt
   status           DocStatus                @default(POSTED)
   journalEntryId   String                   @unique
   createdById      String
@@ -458,6 +573,7 @@ model BillPaymentApplication {
   billPaymentId String
   billId        String
   amount        BigInt
+  homeAmount    BigInt
   billPayment   BillPayment @relation(fields: [billPaymentId], references: [id], onDelete: Cascade)
   bill          Bill        @relation(fields: [billId], references: [id])
 
@@ -484,6 +600,10 @@ model Expense {
   receipts         Receipt[]
   projectId        String?
   project          Project?      @relation(fields: [projectId], references: [id])
+  classId          String?
+  locationId       String?
+  class            TrackingClass? @relation(fields: [classId], references: [id])
+  location         Location?     @relation(fields: [locationId], references: [id])
 
   @@index([companyId, date])
 }
@@ -494,9 +614,12 @@ model ExpenseLine {
   accountId   String
   description String?
   amount      BigInt
+  itemId      String?
+  quantity    BigInt?
   position    Int
   expense     Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
   account     Account @relation(fields: [accountId], references: [id])
+  item        Item?   @relation(fields: [itemId], references: [id])
 
   @@index([expenseId])
 }
@@ -939,4 +1062,597 @@ model WebhookDelivery {
 
   @@index([endpointId, createdAt])
   @@index([status, createdAt])
+}
+
+// ================================================================ Part 5
+
+// ---------------------------------------------------------------- two-step login
+
+/** One-time backup codes for two-step login. Only a SHA-256 of each code is kept. */
+model RecoveryCode {
+  id     String    @id @default(cuid())
+  userId String
+  hash   String
+  usedAt DateTime?
+  user   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/** Password was right; waiting for the authenticator code. The cookie holds the token, the table its hash. */
+model LoginChallenge {
+  id        String   @id // SHA-256 of the token
+  userId    String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------- classes, locations, budgets
+
+/** A class tags transactions by department, product line or anything else you track. */
+model TrackingClass {
+  id        String        @id @default(cuid())
+  companyId String
+  name      String
+  isActive  Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  company   Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  lines     JournalLine[]
+  invoices  Invoice[]
+  bills     Bill[]
+  expenses  Expense[]
+  receipts  SalesReceipt[]
+  budgets   Budget[]
+
+  @@unique([companyId, name])
+}
+
+/** A location tags transactions by branch, store or region. */
+model Location {
+  id        String        @id @default(cuid())
+  companyId String
+  name      String
+  isActive  Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  company   Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  lines     JournalLine[]
+  invoices  Invoice[]
+  bills     Bill[]
+  expenses  Expense[]
+  receipts  SalesReceipt[]
+  budgets   Budget[]
+
+  @@unique([companyId, name])
+}
+
+/** A plan for income and expenses over one fiscal year, optionally for one class or location. */
+model Budget {
+  id         String         @id @default(cuid())
+  companyId  String
+  name       String
+  fiscalYear Int // the calendar year the fiscal year starts in
+  classId    String?
+  locationId String?
+  createdAt  DateTime       @default(now())
+  company    Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  class      TrackingClass? @relation(fields: [classId], references: [id])
+  location   Location?      @relation(fields: [locationId], references: [id])
+  lines      BudgetLine[]
+
+  @@unique([companyId, name])
+}
+
+model BudgetLine {
+  id        String  @id @default(cuid())
+  budgetId  String
+  accountId String
+  month     Int // 1-12: month of the fiscal year
+  amount    BigInt
+  budget    Budget  @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  account   Account @relation(fields: [accountId], references: [id])
+
+  @@unique([budgetId, accountId, month])
+}
+
+// ---------------------------------------------------------------- currencies
+
+/** Company currency per 1 unit of `currency`, × 10^8, from `date` on. Typed in by hand. */
+model ExchangeRate {
+  id        String   @id @default(cuid())
+  companyId String
+  currency  String
+  date      DateTime @db.Date
+  rate      BigInt
+  createdAt DateTime @default(now())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, currency, date])
+}
+
+// ---------------------------------------------------------------- estimates
+
+enum EstimateStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  INVOICED
+}
+
+/** A quote. Posts nothing; becomes an invoice once accepted. */
+model Estimate {
+  id          String         @id @default(cuid())
+  companyId   String
+  number      String
+  customerId  String
+  date        DateTime       @db.Date
+  expiryDate  DateTime?      @db.Date
+  memo        String?
+  currency    String
+  subtotal    BigInt
+  taxTotal    BigInt
+  total       BigInt
+  status      EstimateStatus @default(PENDING)
+  invoiceId   String?        @unique
+  createdById String
+  createdAt   DateTime       @default(now())
+  company     Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer    Customer       @relation(fields: [customerId], references: [id])
+  invoice     Invoice?       @relation(fields: [invoiceId], references: [id])
+  lines       EstimateLine[]
+
+  @@unique([companyId, number])
+  @@index([companyId, date])
+}
+
+model EstimateLine {
+  id          String   @id @default(cuid())
+  estimateId  String
+  itemId      String?
+  description String
+  quantity    BigInt // thousandths
+  unitPrice   BigInt
+  amount      BigInt
+  accountId   String
+  taxRateId   String?
+  taxAmount   BigInt   @default(0)
+  position    Int
+  estimate    Estimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+  item        Item?    @relation(fields: [itemId], references: [id])
+  account     Account  @relation(fields: [accountId], references: [id])
+  taxRate     TaxRate? @relation(fields: [taxRateId], references: [id])
+
+  @@index([estimateId])
+}
+
+// ---------------------------------------------------------------- sales receipts
+
+/** A sale paid on the spot: money straight into the bank, no receivable. */
+model SalesReceipt {
+  id               String             @id @default(cuid())
+  companyId        String
+  number           String
+  customerId       String?
+  date             DateTime           @db.Date
+  depositAccountId String
+  method           String?
+  reference        String?
+  memo             String?
+  subtotal         BigInt
+  taxTotal         BigInt
+  total            BigInt
+  status           DocStatus          @default(POSTED)
+  journalEntryId   String             @unique
+  classId          String?
+  locationId       String?
+  createdById      String
+  createdAt        DateTime           @default(now())
+  company          Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer         Customer?          @relation(fields: [customerId], references: [id])
+  depositAccount   Account            @relation(fields: [depositAccountId], references: [id])
+  class            TrackingClass?     @relation(fields: [classId], references: [id])
+  location         Location?          @relation(fields: [locationId], references: [id])
+  lines            SalesReceiptLine[]
+
+  @@unique([companyId, number])
+  @@index([companyId, date])
+}
+
+model SalesReceiptLine {
+  id          String       @id @default(cuid())
+  receiptId   String
+  itemId      String?
+  description String
+  quantity    BigInt
+  unitPrice   BigInt
+  amount      BigInt
+  accountId   String
+  taxRateId   String?
+  taxAmount   BigInt       @default(0)
+  costAmount  BigInt       @default(0)
+  position    Int
+  receipt     SalesReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  item        Item?        @relation(fields: [itemId], references: [id])
+  account     Account      @relation(fields: [accountId], references: [id])
+  taxRate     TaxRate?     @relation(fields: [taxRateId], references: [id])
+
+  @@index([receiptId])
+}
+
+// ---------------------------------------------------------------- credit notes and refunds
+
+/**
+ * Money owed back to a customer: income (and tax) down, receivables down.
+ * Its balance is applied to invoices or paid back as a refund.
+ */
+model CreditNote {
+  id             String              @id @default(cuid())
+  companyId      String
+  number         String
+  customerId     String
+  date           DateTime            @db.Date
+  memo           String?
+  currency       String
+  fxRate         BigInt              @default(100000000)
+  subtotal       BigInt
+  taxTotal       BigInt
+  total          BigInt
+  homeTotal      BigInt
+  amountUsed     BigInt              @default(0) // applied to invoices or refunded
+  homeUsed       BigInt              @default(0)
+  status         DocStatus           @default(POSTED)
+  journalEntryId String              @unique
+  createdById    String
+  createdAt      DateTime            @default(now())
+  company        Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer       Customer            @relation(fields: [customerId], references: [id])
+  lines          CreditNoteLine[]
+  applications   CreditApplication[]
+  refunds        CustomerRefund[]
+
+  @@unique([companyId, number])
+  @@index([companyId, date])
+}
+
+model CreditNoteLine {
+  id           String     @id @default(cuid())
+  creditNoteId String
+  itemId       String?
+  description  String
+  quantity     BigInt
+  unitPrice    BigInt
+  amount       BigInt
+  accountId    String
+  taxRateId    String?
+  taxAmount    BigInt     @default(0)
+  costAmount   BigInt     @default(0) // inventory returned to stock
+  position     Int
+  creditNote   CreditNote @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
+  item         Item?      @relation(fields: [itemId], references: [id])
+  account      Account    @relation(fields: [accountId], references: [id])
+  taxRate      TaxRate?   @relation(fields: [taxRateId], references: [id])
+
+  @@index([creditNoteId])
+}
+
+/** Part of a credit note used against an invoice. An exchange difference, if any, posts its own entry. */
+model CreditApplication {
+  id             String     @id @default(cuid())
+  creditNoteId   String
+  invoiceId      String
+  date           DateTime   @db.Date
+  amount         BigInt
+  homeAmount     BigInt // receivables relieved on the invoice
+  creditHome     BigInt // receivables used up on the credit note
+  journalEntryId String?    @unique // only when the two rates differ
+  createdById    String
+  createdAt      DateTime   @default(now())
+  creditNote     CreditNote @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
+  invoice        Invoice    @relation(fields: [invoiceId], references: [id])
+
+  @@index([invoiceId])
+}
+
+/** Paying a credit note's balance back to the customer. */
+model CustomerRefund {
+  id             String     @id @default(cuid())
+  companyId      String
+  creditNoteId   String
+  date           DateTime   @db.Date
+  amount         BigInt
+  homeAmount     BigInt
+  fxRate         BigInt     @default(100000000)
+  accountId      String // bank, cash or card it was paid from
+  reference      String?
+  status         DocStatus  @default(POSTED)
+  journalEntryId String     @unique
+  createdById    String
+  createdAt      DateTime   @default(now())
+  creditNote     CreditNote @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
+  account        Account    @relation(fields: [accountId], references: [id])
+
+  @@index([creditNoteId])
+}
+
+// ---------------------------------------------------------------- purchase orders and vendor credits
+
+enum PoStatus {
+  OPEN
+  BILLED
+  CLOSED
+}
+
+/** An order to a vendor. Posts nothing; becomes a bill when the goods or invoice arrive. */
+model PurchaseOrder {
+  id           String              @id @default(cuid())
+  companyId    String
+  number       String
+  vendorId     String
+  date         DateTime            @db.Date
+  expectedDate DateTime?           @db.Date
+  memo         String?
+  shipTo       String?
+  currency     String
+  total        BigInt
+  status       PoStatus            @default(OPEN)
+  billId       String?             @unique
+  createdById  String
+  createdAt    DateTime            @default(now())
+  company      Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  vendor       Vendor              @relation(fields: [vendorId], references: [id])
+  bill         Bill?               @relation(fields: [billId], references: [id])
+  lines        PurchaseOrderLine[]
+
+  @@unique([companyId, number])
+  @@index([companyId, date])
+}
+
+model PurchaseOrderLine {
+  id          String        @id @default(cuid())
+  orderId     String
+  itemId      String?
+  accountId   String
+  description String?
+  quantity    BigInt // thousandths
+  unitCost    BigInt
+  amount      BigInt
+  position    Int
+  order       PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  item        Item?         @relation(fields: [itemId], references: [id])
+  account     Account       @relation(fields: [accountId], references: [id])
+
+  @@index([orderId])
+}
+
+/** Money a vendor owes back: payables down, expenses (or stock) down. */
+model VendorCredit {
+  id             String                    @id @default(cuid())
+  companyId      String
+  vendorId       String
+  reference      String?
+  date           DateTime                  @db.Date
+  memo           String?
+  currency       String
+  fxRate         BigInt                    @default(100000000)
+  total          BigInt
+  homeTotal      BigInt
+  amountUsed     BigInt                    @default(0)
+  homeUsed       BigInt                    @default(0)
+  status         DocStatus                 @default(POSTED)
+  journalEntryId String                    @unique
+  createdById    String
+  createdAt      DateTime                  @default(now())
+  company        Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  vendor         Vendor                    @relation(fields: [vendorId], references: [id])
+  lines          VendorCreditLine[]
+  applications   VendorCreditApplication[]
+  refunds        VendorRefund[]
+
+  @@index([companyId, date])
+}
+
+model VendorCreditLine {
+  id          String       @id @default(cuid())
+  creditId    String
+  accountId   String
+  itemId      String?
+  quantity    BigInt?
+  description String?
+  amount      BigInt
+  position    Int
+  credit      VendorCredit @relation(fields: [creditId], references: [id], onDelete: Cascade)
+  account     Account      @relation(fields: [accountId], references: [id])
+  item        Item?        @relation(fields: [itemId], references: [id])
+
+  @@index([creditId])
+}
+
+model VendorCreditApplication {
+  id             String       @id @default(cuid())
+  creditId       String
+  billId         String
+  date           DateTime     @db.Date
+  amount         BigInt
+  homeAmount     BigInt
+  creditHome     BigInt
+  journalEntryId String?      @unique
+  createdById    String
+  createdAt      DateTime     @default(now())
+  credit         VendorCredit @relation(fields: [creditId], references: [id], onDelete: Cascade)
+  bill           Bill         @relation(fields: [billId], references: [id])
+
+  @@index([billId])
+}
+
+/** A vendor paying a credit's balance back to you. */
+model VendorRefund {
+  id             String       @id @default(cuid())
+  companyId      String
+  creditId       String
+  date           DateTime     @db.Date
+  amount         BigInt
+  homeAmount     BigInt
+  fxRate         BigInt       @default(100000000)
+  accountId      String // bank or cash it was deposited to
+  reference      String?
+  status         DocStatus    @default(POSTED)
+  journalEntryId String       @unique
+  createdById    String
+  createdAt      DateTime     @default(now())
+  credit         VendorCredit @relation(fields: [creditId], references: [id], onDelete: Cascade)
+  account        Account      @relation(fields: [accountId], references: [id])
+
+  @@index([creditId])
+}
+
+// ---------------------------------------------------------------- recurring transactions
+
+enum RecurringKind {
+  INVOICE
+  BILL
+  JOURNAL
+}
+
+enum RecurringUnit {
+  WEEK
+  MONTH
+  YEAR
+}
+
+/** Creates an invoice, bill or journal entry on a schedule. `payload` is the saved form. */
+model RecurringTemplate {
+  id          String        @id @default(cuid())
+  companyId   String
+  name        String
+  kind        RecurringKind
+  every       Int           @default(1)
+  unit        RecurringUnit @default(MONTH)
+  nextDate    DateTime      @db.Date
+  endDate     DateTime?     @db.Date
+  remaining   Int? // occurrences left; null = no limit
+  payload     Json
+  isActive    Boolean       @default(true)
+  createdById String
+  lastRunAt   DateTime?
+  lastError   String?
+  runCount    Int           @default(0)
+  createdAt   DateTime      @default(now())
+  company     Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  invoices    Invoice[]
+  bills       Bill[]
+
+  @@unique([companyId, name])
+  @@index([isActive, nextDate])
+}
+
+// ---------------------------------------------------------------- inventory
+
+/** Stock counted up or down outside a sale or purchase (opening stock, shrinkage, a recount). */
+model InventoryAdjustment {
+  id              String    @id @default(cuid())
+  companyId       String
+  itemId          String
+  date            DateTime  @db.Date
+  quantityDelta   BigInt // thousandths, + or −
+  valueDelta      BigInt // minor units, + or −
+  offsetAccountId String
+  memo            String?
+  status          DocStatus @default(POSTED)
+  journalEntryId  String    @unique
+  createdById     String
+  createdAt       DateTime  @default(now())
+  company         Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  item            Item      @relation(fields: [itemId], references: [id])
+  offsetAccount   Account   @relation(fields: [offsetAccountId], references: [id])
+
+  @@index([itemId, date])
+}
+
+// ---------------------------------------------------------------- fixed assets
+
+enum AssetStatus {
+  ACTIVE
+  DISPOSED
+}
+
+/** Something the business owns and depreciates over its useful life (straight line, monthly). */
+model FixedAsset {
+  id               String              @id @default(cuid())
+  companyId        String
+  name             String
+  description      String?
+  assetAccountId   String // where the cost sits
+  accumAccountId   String // accumulated depreciation (contra asset)
+  expenseAccountId String // depreciation expense
+  purchaseDate     DateTime            @db.Date
+  cost             BigInt
+  salvage          BigInt              @default(0)
+  lifeMonths       Int
+  depreciated      BigInt              @default(0)
+  status           AssetStatus         @default(ACTIVE)
+  disposedAt       DateTime?           @db.Date
+  disposalEntryId  String?             @unique
+  createdAt        DateTime            @default(now())
+  company          Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  assetAccount     Account             @relation("AssetCost", fields: [assetAccountId], references: [id])
+  accumAccount     Account             @relation("AssetAccum", fields: [accumAccountId], references: [id])
+  expenseAccount   Account             @relation("AssetExpense", fields: [expenseAccountId], references: [id])
+  charges          AssetDepreciation[]
+
+  @@unique([companyId, name])
+}
+
+/** One posting of depreciation, for every active asset, through a month end. */
+model DepreciationRun {
+  id             String              @id @default(cuid())
+  companyId      String
+  throughDate    DateTime            @db.Date
+  total          BigInt
+  journalEntryId String              @unique
+  createdById    String
+  createdAt      DateTime            @default(now())
+  company        Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  charges        AssetDepreciation[]
+
+  @@index([companyId, throughDate])
+}
+
+model AssetDepreciation {
+  id      String          @id @default(cuid())
+  runId   String
+  assetId String
+  months  Int
+  amount  BigInt
+  run     DepreciationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  asset   FixedAsset      @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, assetId])
+}
+
+// ---------------------------------------------------------------- mileage
+
+model MileageTrip {
+  id          String    @id @default(cuid())
+  companyId   String
+  date        DateTime  @db.Date
+  driver      String
+  vehicle     String?
+  origin      String?
+  destination String?
+  purpose     String
+  distance    BigInt // thousandths of a mile or km
+  unit        String // mi | km
+  business    Boolean   @default(true)
+  rate        BigInt // per unit, minor units
+  amount      BigInt // distance × rate for business trips, else 0
+  customerId  String?
+  userId      String
+  createdAt   DateTime  @default(now())
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer    Customer? @relation(fields: [customerId], references: [id])
+
+  @@index([companyId, date])
 }

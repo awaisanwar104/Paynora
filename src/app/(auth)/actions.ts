@@ -14,6 +14,8 @@ import {
 } from "@/lib/auth";
 import type { FormState } from "@/components/form";
 import { keepValues } from "@/lib/keep-values";
+import { cookies } from "next/headers";
+import { checkSecondFactor, createChallenge, finishChallenge, readChallenge } from "@/lib/two-factor";
 
 const signupSchema = z.object({
   name: z.string().trim().min(2, "Enter your name."),
@@ -57,11 +59,38 @@ export const loginAction = keepValues(async function loginAction(_: FormState, f
     return { error: "That email and password don't match." };
   }
   clearLoginFailures(email);
-  const companyId = await acceptPendingInvites(user.id, email);
-  await createSession(user.id, companyId);
-  const hasCompany = companyId || (await db.membership.count({ where: { userId: user.id } })) > 0;
-  redirect(hasCompany ? "/dashboard" : "/onboarding");
+  if (user.totpEnabledAt) {
+    // Password checked; now ask for the code from their phone before opening a session.
+    (await cookies()).set(CHALLENGE_COOKIE, await createChallenge(user.id), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 600 });
+    redirect("/login/verify");
+  }
+  await finishLogin(user.id, email);
 });
+
+const CHALLENGE_COOKIE = "pn_login_challenge";
+
+async function finishLogin(userId: string, email: string): Promise<never> {
+  const companyId = await acceptPendingInvites(userId, email);
+  await createSession(userId, companyId);
+  const hasCompany = companyId || (await db.membership.count({ where: { userId } })) > 0;
+  redirect(hasCompany ? "/dashboard" : "/onboarding");
+}
+
+export async function verifyLoginAction(_: FormState, form: FormData): Promise<FormState> {
+  const jar = await cookies();
+  const token = jar.get(CHALLENGE_COOKIE)?.value;
+  const challenge = token ? await readChallenge(token) : null;
+  if (!token || !challenge) {
+    jar.delete(CHALLENGE_COOKIE);
+    return { error: "This sign-in has expired or had too many wrong codes. Log in again." };
+  }
+  const how = await checkSecondFactor(challenge.userId, String(form.get("code") ?? ""));
+  if (!how) return { error: "That code didn't work. Try the newest code from your app, or a recovery code." };
+  await finishChallenge(token);
+  jar.delete(CHALLENGE_COOKIE);
+  await finishLogin(challenge.userId, challenge.user.email);
+  return {};
+}
 
 export async function logoutAction() {
   await destroySession();
