@@ -13,7 +13,7 @@ export function LoginForm() {
         <input className="pn-input" id="email" name="email" type="email" defaultValue={state?.values?.email} autoComplete="email" required autoFocus />
       </div>
       <div>
-        <label className="pn-label" htmlFor="password">Password</label>
+        <div className="flex items-baseline justify-between"><label className="pn-label" htmlFor="password">Password</label><a href="/forgot-password" className="text-[13px] font-semibold text-brand-text hover:underline">Forgot password?</a></div>
         <input className="pn-input" id="password" name="password" type="password" autoComplete="current-password" required />
       </div>
       <SubmitButton className="pn-btn pn-btn-primary w-full mt-2" pendingText="Logging in…">Log in</SubmitButton>

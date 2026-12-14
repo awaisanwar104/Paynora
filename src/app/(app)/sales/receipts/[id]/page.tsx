@@ -8,6 +8,7 @@ import { PostedBadge } from "@/components/docs/status";
 import { InvoiceDocument } from "@/components/docs/invoice-document";
 import { VoidForm } from "@/components/docs/void-form";
 import { voidSalesReceiptAction } from "../../doc-actions";
+import { Attachments } from "@/components/attachments/attachments";
 
 export default async function ReceiptPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; voided?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -31,6 +32,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
             <Link href={`/journal/${r.journalEntryId}`} className="mt-3 inline-block text-[13px] text-brand-text underline">View journal entry</Link>
           </section>
           {ctx.can("ledger.post") && r.status === "POSTED" && <VoidForm id={r.id} action={voidSalesReceiptAction} what="sales receipt" />}
+          <Attachments companyId={ctx.company.id} kind="receipt" id={id} canEdit={ctx.can("ledger.post")} />
         </aside>
       </div>
     </>

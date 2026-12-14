@@ -100,11 +100,35 @@ Settings for production (Netlify → Site configuration → Environment variable
 
 Not in this part:
 
-- Exchange rates are typed in by hand, not fetched from a rate service.
 - There is no month-end revaluation of open foreign balances; the gain or loss is booked when payment arrives.
 - Bank accounts, sales receipts and expenses are in your home currency only.
 - Vendor credits don't take stock back out.
-- A code from the authenticator app can be reused within its 30-second window.
+
+## Status: Part 6 (sending and sharing)
+
+| Area | What works |
+|---|---|
+| Email | Email an invoice (with a note), send a reminder or overdue reminder, email a statement, invites to the team. Every message is kept in Settings → Email with its status, and replies go to the company's reply-to address. With no provider set, nothing is sent: the message is logged and the screen hands you the link to pass on yourself |
+| Customer link | Each customer can have a private link (no login) to their invoices, balance and a 12-month statement, with print or save as PDF. Make a new link or turn it off at any time; the old one stops working. Emailed invoices link to it |
+| Attachments | Attach PDFs, photos, Word, Excel, CSV or zip files (5 MB each, 20 per document) to invoices, estimates, sales receipts, credit notes, bills, expenses, purchase orders, vendor credits and journal entries. Only images and PDFs open in the browser; the rest download, all sandboxed |
+| Password reset | "Forgot password?" emails a one-time link (1 hour) once email is set up. Until then, an owner or admin can make a reset link for a team member in Settings → Team (only for people in no other company). Resetting signs the person out everywhere |
+| Daily exchange rates | "Get today's rates now" or "Update every day" in Settings → Currencies. Rates come from the European Central Bank reference rates (via Frankfurter) where published, otherwise from the open Exchange Rate API (attributed on the page). A rate you typed for the same day is never replaced |
+| Two-step login | Each authenticator code works only once, so a code seen over someone's shoulder can't be reused |
+
+Settings for production, to turn email on (Netlify → Site configuration → Environment variables):
+
+- `EMAIL_FROM`: the sender address, on a domain verified with your provider, e.g. `billing@yourdomain.com`.
+  Messages go out as "Company name via Paynora <that address>".
+- Either `RESEND_API_KEY` ([Resend](https://resend.com)) or `POSTMARK_SERVER_TOKEN` ([Postmark](https://postmarkapp.com)).
+  Mark it as secret. Use Settings → Email → "Send a test" to check it.
+- `APP_URL` (optional): the address used in links, e.g. `https://paynora-erp.netlify.app`. Netlify's `URL` is used if it isn't set.
+
+Not in this part:
+
+- Customers can't pay online from their link yet; it shows what they owe and how to reach you.
+- Bounces and opens aren't tracked; the log shows whether the provider accepted the message.
+- Emails are plain, with no PDF attached; the customer link has the printable invoice.
+- Attachments are stored in the database, like receipts, which suits small files but not large archives.
 
 ## Run it locally
 
@@ -147,6 +171,7 @@ BASE_URL=http://localhost:3000 node e2e/banking.cjs  # Part 3: import, review, r
 # Part 4: payroll, projects, time, API, webhooks, phones. Start the app with WEBHOOKS_ALLOW_PRIVATE=1 first.
 BASE_URL=http://localhost:3000 node e2e/platform.cjs
 BASE_URL=http://localhost:3000 node e2e/part5.cjs  # Part 5: documents, stock, FX, recurring, budgets, assets, 2FA, import
+BASE_URL=http://localhost:3000 node e2e/part6.cjs  # Part 6: email log, customer link, attachments, reset links, daily rates
 ```
 
 ## Project layout

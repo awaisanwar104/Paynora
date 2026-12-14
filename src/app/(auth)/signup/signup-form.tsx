@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { FormMessage, SubmitButton } from "@/components/form";
 import { signupAction } from "../actions";
 
-export function SignupForm() {
+export function SignupForm({ email }: { email?: string }) {
   const [state, action] = useActionState(signupAction, undefined);
   return (
     <form action={action} className="mt-8 grid gap-4">
@@ -14,7 +14,7 @@ export function SignupForm() {
       </div>
       <div>
         <label className="pn-label" htmlFor="email">Work email</label>
-        <input className="pn-input" id="email" name="email" type="email" defaultValue={state?.values?.email} autoComplete="email" required />
+        <input className="pn-input" id="email" name="email" type="email" defaultValue={state?.values?.email ?? email} autoComplete="email" required />
       </div>
       <div>
         <label className="pn-label" htmlFor="password">Password</label>

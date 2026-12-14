@@ -215,7 +215,10 @@ describe("two-step login", () => {
     expect(await enableTwoFactor(actor.userId, s, "000000" === totp(s, stepAt(Date.now())) ? "111111" : "000000")).toBeNull();
     const codes = (await enableTwoFactor(actor.userId, s, totp(s, stepAt(Date.now()))))!;
     expect(codes).toHaveLength(10);
-    expect(await checkSecondFactor(actor.userId, totp(s, stepAt(Date.now())))).toBe("totp");
+    // The code used to turn it on can't be used again to log in; the next step's code can.
+    expect(await checkSecondFactor(actor.userId, totp(s, stepAt(Date.now())))).toBeNull();
+    expect(await checkSecondFactor(actor.userId, totp(s, stepAt(Date.now()) + 1))).toBe("totp");
+    expect(await checkSecondFactor(actor.userId, totp(s, stepAt(Date.now()) + 1))).toBeNull(); // replayed
     expect(await checkSecondFactor(actor.userId, codes[0])).toBe("recovery");
     expect(await checkSecondFactor(actor.userId, codes[0])).toBeNull(); // used up
     expect(await checkSecondFactor(actor.userId, "12345")).toBeNull();

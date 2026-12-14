@@ -12,6 +12,7 @@ import { SpendLines } from "@/components/docs/spend-detail";
 import { VoidForm } from "@/components/docs/void-form";
 import { ActionForm } from "@/components/docs/action-form";
 import { applyVendorCreditAction, removeVendorCreditApplicationAction, vendorRefundAction, voidVendorCreditAction, voidVendorRefundAction } from "../../doc-actions";
+import { Attachments } from "@/components/attachments/attachments";
 
 export default async function VendorCreditPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; voided?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -97,6 +98,7 @@ export default async function VendorCreditPage({ params, searchParams }: { param
           {canPost && (vc.amountUsed === 0n
             ? <VoidForm id={vc.id} action={voidVendorCreditAction} what="vendor credit" />
             : <p className="pn-card p-5 text-[13px] text-muted">To void this credit, first remove what was applied and void any refunds.</p>)}
+          <Attachments companyId={ctx.company.id} kind="vendor-credit" id={id} canEdit={ctx.can("ledger.post")} />
         </aside>
       </div>
     </>

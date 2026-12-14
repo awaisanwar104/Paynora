@@ -8,6 +8,7 @@ import { PostedBadge } from "@/components/docs/status";
 import { VoidForm } from "@/components/docs/void-form";
 import { SpendLines } from "@/components/docs/spend-detail";
 import { voidExpenseAction } from "../../actions";
+import { Attachments } from "@/components/attachments/attachments";
 
 export default async function ExpensePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; voided?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -33,7 +34,10 @@ export default async function ExpensePage({ params, searchParams }: { params: Pr
           )}
           <Link href={`/journal/${x.journalEntryId}`} className="text-[13px] text-brand-text underline">View journal entry</Link>
         </div>
-        {ctx.can("ledger.post") && x.status === "POSTED" && <aside><VoidForm id={x.id} action={voidExpenseAction} what="expense" /></aside>}
+        <aside className="grid content-start gap-6">
+          {ctx.can("ledger.post") && x.status === "POSTED" && <VoidForm id={x.id} action={voidExpenseAction} what="expense" />}
+          <Attachments companyId={ctx.company.id} kind="expense" id={id} canEdit={ctx.can("ledger.post")} />
+        </aside>
       </div>
     </>
   );

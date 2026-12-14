@@ -9,6 +9,7 @@ import { InvoiceDocument } from "@/components/docs/invoice-document";
 import { ActionForm } from "@/components/docs/action-form";
 import { estimateStatusAction, invoiceEstimateAction } from "../../doc-actions";
 import { EstimateBadge } from "../badge";
+import { Attachments } from "@/components/attachments/attachments";
 
 export default async function EstimatePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -51,6 +52,7 @@ export default async function EstimatePage({ params, searchParams }: { params: P
               </section>
             </>
           )}
+          <Attachments companyId={ctx.company.id} kind="estimate" id={id} canEdit={ctx.can("ledger.post")} />
         </aside>
       </div>
     </>

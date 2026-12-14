@@ -9,7 +9,10 @@ import { StatusBadge } from "@/components/docs/status";
 import { VoidForm } from "@/components/docs/void-form";
 import { InvoiceDocument, invoiceInclude } from "@/components/docs/invoice-document";
 import { voidInvoiceAction } from "../../actions";
+import { emailInvoiceAction } from "../../email-actions";
+import { ActionForm } from "@/components/docs/action-form";
 import { formatFxRate, toHome } from "@/lib/fx";
+import { Attachments } from "@/components/attachments/attachments";
 
 export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; voided?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -24,6 +27,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const credits = inv.status === "POSTED" && inv.amountPaid < inv.total
     ? await db.creditNote.findMany({ where: { companyId: ctx.company.id, customerId: inv.customerId, status: "POSTED" }, select: { id: true, number: true, total: true, amountUsed: true } }).then((xs) => xs.filter((c) => c.amountUsed < c.total))
     : [];
+  const emails = await db.emailMessage.findMany({ where: { companyId: ctx.company.id, entityType: "invoice", entityId: inv.id }, orderBy: { createdAt: "desc" }, take: 10 });
   const applied = await db.creditApplication.findMany({ where: { invoiceId: inv.id }, include: { creditNote: { select: { id: true, number: true } } } });
   const state = docState(inv, new Date());
   const open = state !== "VOID" && state !== "PAID";
@@ -62,6 +66,28 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             </dl>
             <Link href={`/journal/${inv.journalEntryId}`} className="mt-4 inline-block text-[13px] text-brand-text underline">View journal entry</Link>
           </section>
+          {canPost && inv.status === "POSTED" && (
+            <section className="pn-card p-5">
+              <h2 className="mb-3 text-[16px]">{state === "PAID" ? "Email a copy" : "Email this invoice"}</h2>
+              <ActionForm action={emailInvoiceAction} hidden={{ id: inv.id }} button={emails.length ? "Email again" : "Email invoice"} pending="Sending…">
+                <div><label className="pn-label" htmlFor="em-to">To</label><input className="pn-input" id="em-to" name="to" type="email" defaultValue={inv.customer.email ?? ""} required /></div>
+                <div><label className="pn-label" htmlFor="em-note">Note <span className="font-normal text-muted">(optional)</span></label><textarea className="pn-input min-h-[70px]" id="em-note" name="note" /></div>
+              </ActionForm>
+              {open && emails.length > 0 && (
+                <div className="mt-3"><ActionForm action={emailInvoiceAction} hidden={{ id: inv.id, reminder: "1", to: inv.customer.email ?? "" }} button={state === "OVERDUE" ? "Send overdue reminder" : "Send reminder"} className="pn-btn pn-btn-sm pn-btn-secondary" /></div>
+              )}
+              {emails.length > 0 && (
+                <ul className="mt-4 grid gap-1 border-t border-line pt-3 text-[13px]">
+                  {emails.map((e) => (
+                    <li key={e.id} className="flex justify-between gap-2">
+                      <span>{e.kind === "reminder" ? "Reminder" : "Invoice"} to {e.toEmail}</span>
+                      <span className={e.status === "SENT" ? "text-success" : e.status === "FAILED" ? "text-danger" : "text-muted"}>{e.status === "SENT" ? "Sent" : e.status === "FAILED" ? "Failed" : "Logged"} {formatDate(e.createdAt)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
           {(credits.length > 0 || applied.length > 0) && (
             <section className="pn-card p-5 text-[14px]">
               <h2 className="text-[16px]">Credits</h2>
@@ -89,6 +115,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               ? <p className="pn-card p-5 text-[13px] text-muted">To void this invoice, first void the payments and remove the credits applied to it.</p>
               : <VoidForm id={inv.id} action={voidInvoiceAction} what="invoice" />
           )}
+          <Attachments companyId={ctx.company.id} kind="invoice" id={id} canEdit={ctx.can("ledger.post")} />
         </aside>
       </div>
     </>

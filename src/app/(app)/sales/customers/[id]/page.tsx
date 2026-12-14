@@ -8,6 +8,9 @@ import { Money, PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/docs/status";
 import { ContactForm } from "@/components/docs/contact-form";
 import { saveCustomerAction } from "../../actions";
+import { emailStatementAction, portalAction } from "../../email-actions";
+import { ActionForm } from "@/components/docs/action-form";
+import { appUrl } from "@/lib/app-url";
 
 export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,6 +24,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   });
   if (!c) notFound();
   const cur = c.currency ?? ctx.company.currency;
+  const base = await appUrl();
   const today = new Date();
   const open = c.invoices.filter((i) => i.status === "POSTED").reduce((s, i) => s + i.total - i.amountPaid, 0n);
   const overdue = c.invoices.filter((i) => docState(i, today) === "OVERDUE").reduce((s, i) => s + i.total - i.amountPaid, 0n);
@@ -85,7 +89,29 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           )}
         </div>
         {ctx.can("ledger.post") && (
-          <section className="pn-card content-start p-6">
+          <div className="grid content-start gap-6">
+          <section className="pn-card p-6">
+            <h2 className="mb-1 text-[16px]">Customer link</h2>
+            <p className="mb-3 text-[13px] text-muted">A private page where {c.displayName} sees their invoices and statement and can print them, without an account.</p>
+            {c.portalToken ? (
+              <>
+                <p className="mb-3 break-all rounded-md bg-sunken p-2 font-mono text-[12px]" data-testid="portal-link">{base}/portal/{c.portalToken}</p>
+                <div className="flex flex-wrap gap-2">
+                  <a href={`/portal/${c.portalToken}`} target="_blank" className="pn-btn pn-btn-sm pn-btn-secondary">Open</a>
+                  <ActionForm action={portalAction} hidden={{ id: c.id, mode: "new" }} button="New link" confirmText="Make a new link? The old one stops working." className="pn-btn pn-btn-sm pn-btn-secondary" inline />
+                  <ActionForm action={portalAction} hidden={{ id: c.id, mode: "off" }} button="Turn off" confirmText="Turn off the customer link?" className="pn-btn pn-btn-sm pn-btn-secondary" inline />
+                </div>
+              </>
+            ) : <ActionForm action={portalAction} hidden={{ id: c.id, mode: "on" }} button="Turn on customer link" className="pn-btn pn-btn-sm pn-btn-secondary" inline />}
+          </section>
+          <section className="pn-card p-6">
+            <h2 className="mb-3 text-[16px]">Email statement</h2>
+            <ActionForm action={emailStatementAction} hidden={{ id: c.id }} button="Email statement" pending="Sending…">
+              <div><label className="pn-label" htmlFor="st-to">To</label><input className="pn-input" id="st-to" name="to" type="email" defaultValue={c.email ?? ""} required /></div>
+              <div><label className="pn-label" htmlFor="st-note">Note <span className="font-normal text-muted">(optional)</span></label><textarea className="pn-input min-h-[70px]" id="st-note" name="note" /></div>
+            </ActionForm>
+          </section>
+          <section className="pn-card p-6">
             <h2 className="mb-4 text-[16px]">Details</h2>
             <ContactForm
               action={saveCustomerAction}
@@ -97,6 +123,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
               contact={{ id: c.id, displayName: c.displayName, companyName: c.companyName, email: c.email, phone: c.phone, address: c.billingAddress, terms: c.terms, notes: c.notes, currency: c.currency, isActive: c.isActive }}
             />
           </section>
+          </div>
         )}
       </div>
     </>
