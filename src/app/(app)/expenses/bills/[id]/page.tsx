@@ -10,6 +10,7 @@ import { VoidForm } from "@/components/docs/void-form";
 import { SpendLines } from "@/components/docs/spend-detail";
 import { voidBillAction } from "../../actions";
 import { formatFxRate } from "@/lib/fx";
+import { Attachments } from "@/components/attachments/attachments";
 
 export default async function BillPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; voided?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -74,6 +75,7 @@ export default async function BillPage({ params, searchParams }: { params: Promi
               ? <p className="pn-card p-5 text-[13px] text-muted">To void this bill, first void the payments and remove the credits applied to it.</p>
               : <VoidForm id={b.id} action={voidBillAction} what="bill" />
           )}
+          <Attachments companyId={ctx.company.id} kind="bill" id={id} canEdit={ctx.can("ledger.post")} />
         </aside>
       </div>
     </>

@@ -9,6 +9,7 @@ import { InvoiceDocument } from "@/components/docs/invoice-document";
 import { ActionForm } from "@/components/docs/action-form";
 import { billPurchaseOrderAction, closePurchaseOrderAction } from "../../doc-actions";
 import { PO_BADGE } from "../badge";
+import { Attachments } from "@/components/attachments/attachments";
 
 export default async function PurchaseOrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -43,6 +44,7 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
               <ActionForm action={closePurchaseOrderAction} hidden={{ id: po.id, reopen: po.status === "CLOSED" ? "1" : "" }} button={po.status === "CLOSED" ? "Reopen order" : "Close without billing"} />
             </section>
           )}
+          <Attachments companyId={ctx.company.id} kind="po" id={id} canEdit={ctx.can("ledger.post")} />
         </aside>
       </div>
     </>

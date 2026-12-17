@@ -26,6 +26,20 @@ export function parseFxRate(input: string): bigint {
   return rate;
 }
 
+/**
+ * Rate services quote "foreign units per 1 home unit" (base = home). Turn that into our
+ * "home per 1 foreign" × 10^8, without floating point: "0.9234" → 1 / 0.9234 = 1.08295430…
+ */
+export function invertQuote(foreignPerHome: number | string): bigint {
+  const str = typeof foreignPerHome === "number" ? foreignPerHome.toFixed(12) : foreignPerHome.trim();
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(str);
+  if (!m) throw new LedgerError(`Unexpected rate "${foreignPerHome}".`);
+  const frac = (m[2] ?? "").slice(0, 12).padEnd(12, "0");
+  const scaled = BigInt(m[1]) * 10n ** 12n + BigInt(frac); // × 10^12
+  if (scaled <= 0n) throw new LedgerError("A rate must be above zero.");
+  return divRound(FX_SCALE * 10n ** 12n, scaled);
+}
+
 /** 108250000n → "1.0825". */
 export function formatFxRate(rate: bigint): string {
   const whole = rate / FX_SCALE;

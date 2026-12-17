@@ -15,6 +15,10 @@ import {
 import type { FormState } from "@/components/form";
 import { keepValues } from "@/lib/keep-values";
 import { cookies } from "next/headers";
+import { appUrl } from "@/lib/app-url";
+import { emailProvider, sendEmail } from "@/lib/email/send";
+import { render } from "@/lib/email/templates";
+import { createReset, resetPassword } from "@/lib/password-reset";
 import { checkSecondFactor, createChallenge, finishChallenge, readChallenge } from "@/lib/two-factor";
 
 const signupSchema = z.object({
@@ -90,6 +94,42 @@ export async function verifyLoginAction(_: FormState, form: FormData): Promise<F
   jar.delete(CHALLENGE_COOKIE);
   await finishLogin(challenge.userId, challenge.user.email);
   return {};
+}
+
+// ---------------------------------------------------------------- forgotten passwords
+
+export async function forgotPasswordAction(_: FormState, form: FormData): Promise<FormState> {
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email address.", values: { email } };
+  if (!emailProvider()) {
+    return { error: "Email isn't set up on this Paynora server yet, so we can't send you a link. Ask an owner or admin of your company to make you a reset link (Settings → Team).", values: { email } };
+  }
+  const key = `reset:${email}`;
+  if (loginThrottled(key)) return { error: "Too many requests. Wait 15 minutes and try again." };
+  recordLoginFailure(key); // counts requests, so one address can't be flooded with emails
+  const user = await db.user.findUnique({ where: { email } });
+  if (user) {
+    const link = `${await appUrl()}/reset-password?token=${await createReset(user.id)}`;
+    const body = render({
+      heading: "Reset your Paynora password",
+      paragraphs: [`Hi ${user.name.split(" ")[0]},`, "Someone (hopefully you) asked to reset the password for this Paynora account. The link works once, for the next hour.", "If you didn't ask, ignore this email: your password stays the same."],
+      button: { label: "Choose a new password", url: link },
+    });
+    await sendEmail({ kind: "password-reset", to: email, subject: "Reset your Paynora password", ...body, entityType: "User", entityId: user.id }).catch(() => undefined);
+  }
+  // Same answer either way, so this page can't be used to find out who has an account.
+  return { ok: `If ${email} has a Paynora account, we've emailed it a link. Check your inbox (and spam).` };
+}
+
+export async function resetPasswordAction(_: FormState, form: FormData): Promise<FormState> {
+  const password = String(form.get("password") ?? "");
+  if (password !== String(form.get("confirm") ?? "")) return { error: "The two passwords don't match." };
+  try {
+    await resetPassword(String(form.get("token") ?? ""), password);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Something went wrong." };
+  }
+  redirect("/login?reset=1");
 }
 
 export async function logoutAction() {

@@ -71,6 +71,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { label: "Classes and locations", href: "/settings/tracking", group: "Settings", keywords: "tags departments branches" },
     { label: "Currencies and exchange rates", href: "/settings/currencies", group: "Settings", keywords: "fx foreign multi-currency" },
     { label: "Budgets", href: "/settings/budgets", group: "Settings", keywords: "plan forecast" },
+    { label: "Email settings and log", href: "/settings/email", group: "Settings", keywords: "send invoices resend postmark smtp" },
     { label: "Two-step login", href: "/settings/security", group: "Settings", keywords: "2fa mfa authenticator security totp" },
     { label: "Import customers, vendors or products", href: "/settings/import", group: "Settings", keywords: "csv upload spreadsheet" },
     { label: "Team and roles", href: "/settings/team", group: "Settings", keywords: "users invite members" },

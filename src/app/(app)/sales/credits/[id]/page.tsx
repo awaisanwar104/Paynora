@@ -13,6 +13,7 @@ import { InvoiceDocument } from "@/components/docs/invoice-document";
 import { VoidForm } from "@/components/docs/void-form";
 import { ActionForm } from "@/components/docs/action-form";
 import { applyCreditNoteAction, refundCreditNoteAction, removeCreditApplicationAction, voidCreditNoteAction, voidRefundAction } from "../../doc-actions";
+import { Attachments } from "@/components/attachments/attachments";
 
 export default async function CreditPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; voided?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -97,6 +98,7 @@ export default async function CreditPage({ params, searchParams }: { params: Pro
           {canPost && (cn.amountUsed === 0n
             ? <VoidForm id={cn.id} action={voidCreditNoteAction} what="credit note" />
             : <p className="pn-card p-5 text-[13px] text-muted">To void this credit note, first remove what was applied and void any refunds.</p>)}
+          <Attachments companyId={ctx.company.id} kind="credit" id={id} canEdit={ctx.can("ledger.post")} />
         </aside>
       </div>
     </>

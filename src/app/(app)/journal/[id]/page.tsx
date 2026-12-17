@@ -6,6 +6,7 @@ import { formatDate, todayISO } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { PageHeader } from "@/components/page-header";
 import { ReverseForm } from "./reverse-form";
+import { Attachments } from "@/components/attachments/attachments";
 
 export default async function EntryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ posted?: string; reversed?: string }> }) {
   const { id } = await params;
@@ -94,6 +95,7 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
               ))}
             </ol>
           </section>
+          <Attachments companyId={ctx.company.id} kind="journal" id={id} canEdit={ctx.can("ledger.post")} />
         </aside>
       </div>
     </>

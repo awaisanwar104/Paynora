@@ -54,12 +54,27 @@ export function totp(secret: string, step: number): string {
 
 export const stepAt = (ms: number) => Math.floor(ms / 1000 / STEP);
 
-/** Accept the current code and one step either side, to allow for clock drift. */
-export function verifyTotp(secret: string, code: string, now = Date.now()): boolean {
+/** The step a code belongs to: the current one or one either side, to allow for clock drift. null if it matches none. */
+export function matchTotp(secret: string, code: string, now = Date.now()): number | null {
   const c = code.replace(/\s/g, "");
-  if (!/^\d{6}$/.test(c)) return false;
+  if (!/^\d{6}$/.test(c)) return null;
   const s = stepAt(now);
-  return [s - 1, s, s + 1].some((x) => timingSafeEqual(Buffer.from(totp(secret, x)), Buffer.from(c)));
+  let hit: number | null = null;
+  for (const x of [s - 1, s, s + 1]) if (timingSafeEqual(Buffer.from(totp(secret, x)), Buffer.from(c))) hit = x;
+  return hit;
+}
+
+export function verifyTotp(secret: string, code: string, now = Date.now()): boolean {
+  return matchTotp(secret, code, now) !== null;
+}
+
+/**
+ * Record that `step` was used. Succeeds only if no code from this step or a later one was accepted
+ * before, so each code works once, even with two requests racing.
+ */
+async function claimStep(userId: string, step: number): Promise<boolean> {
+  const n = await db.user.updateMany({ where: { id: userId, OR: [{ totpLastStep: null }, { totpLastStep: { lt: step } }] }, data: { totpLastStep: step } });
+  return n.count === 1;
 }
 
 export function otpauthUrl(secret: string, account: string, issuer = "Paynora") {
@@ -118,11 +133,12 @@ export const hashRecoveryCode = (code: string) => sha256(normal(code));
 
 /** Turn two-step login on once the first code from the app checks out. Returns the recovery codes. */
 export async function enableTwoFactor(userId: string, secret: string, code: string): Promise<string[] | null> {
-  if (!verifyTotp(secret, code)) return null;
+  const step = matchTotp(secret, code);
+  if (step === null) return null;
   const codes = newRecoveryCodes();
   await db.$transaction([
     db.recoveryCode.deleteMany({ where: { userId } }),
-    db.user.update({ where: { id: userId }, data: { totpSecret: sealSecret(secret), totpEnabledAt: new Date() } }),
+    db.user.update({ where: { id: userId }, data: { totpSecret: sealSecret(secret), totpEnabledAt: new Date(), totpLastStep: step } }),
     db.recoveryCode.createMany({ data: codes.map((c) => ({ userId, hash: hashRecoveryCode(c) })) }),
   ]);
   return codes;
@@ -132,7 +148,7 @@ export async function disableTwoFactor(userId: string) {
   await db.$transaction([
     db.recoveryCode.deleteMany({ where: { userId } }),
     db.loginChallenge.deleteMany({ where: { userId } }),
-    db.user.update({ where: { id: userId }, data: { totpSecret: null, totpEnabledAt: null } }),
+    db.user.update({ where: { id: userId }, data: { totpSecret: null, totpEnabledAt: null, totpLastStep: null } }),
   ]);
 }
 
@@ -140,7 +156,10 @@ export async function disableTwoFactor(userId: string) {
 export async function checkSecondFactor(userId: string, code: string): Promise<"totp" | "recovery" | null> {
   const user = await db.user.findUnique({ where: { id: userId } });
   if (!user?.totpSecret || !user.totpEnabledAt) return null;
-  if (/^\s*\d{3}\s?\d{3}\s*$/.test(code)) return verifyTotp(openSecret(user.totpSecret), code) ? "totp" : null;
+  if (/^\s*\d{3}\s?\d{3}\s*$/.test(code)) {
+    const step = matchTotp(openSecret(user.totpSecret), code);
+    return step !== null && (await claimStep(userId, step)) ? "totp" : null;
+  }
   const used = await db.recoveryCode.updateMany({ where: { userId, hash: hashRecoveryCode(code), usedAt: null }, data: { usedAt: new Date() } });
   return used.count === 1 ? "recovery" : null;
 }

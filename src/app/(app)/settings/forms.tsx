@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { FormMessage, SubmitButton, type FormState } from "@/components/form";
 import { CURRENCIES } from "@/lib/money";
 import { MONTHS } from "@/lib/dates";
-import { inviteAction, lockDateAction, removeAction, revokeAction, roleAction, updateCompanyAction } from "./actions";
+import { inviteAction, lockDateAction, removeAction, resetLinkAction, revokeAction, roleAction, updateCompanyAction } from "./actions";
 
 type Company = { name: string; legalName: string | null; taxId: string | null; currency: string; fiscalYearStartMonth: number };
 
@@ -75,6 +75,7 @@ function useRowAction(fn: (s: FormState, f: FormData) => Promise<FormState>) {
 export function MemberRow({ id, roles, role, canEdit, isSelf }: { id: string; roles: { value: string; label: string }[]; role: string; canEdit: boolean; isSelf: boolean }) {
   const [rState, rAction] = useRowAction(roleAction);
   const [xState, xAction] = useRowAction(removeAction);
+  const [kState, kAction] = useRowAction(resetLinkAction);
   if (!canEdit) return <span>{roles.find((r) => r.value === role)?.label ?? role}</span>;
   return (
     <div className="grid gap-2">
@@ -90,8 +91,14 @@ export function MemberRow({ id, roles, role, canEdit, isSelf }: { id: string; ro
           <input type="hidden" name="id" value={id} />
           <SubmitButton className="pn-btn pn-btn-ghost pn-btn-sm text-danger">Remove</SubmitButton>
         </form>
+        {!isSelf && (
+          <form action={kAction}>
+            <input type="hidden" name="id" value={id} />
+            <SubmitButton className="pn-btn pn-btn-ghost pn-btn-sm" pendingText="Making…">Password reset link</SubmitButton>
+          </form>
+        )}
       </div>
-      <FormMessage state={rState ?? xState} />
+      <FormMessage state={kState ?? rState ?? xState} />
     </div>
   );
 }
