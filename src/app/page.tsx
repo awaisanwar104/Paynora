@@ -364,13 +364,14 @@ function Roadmap() {
     ["Part 4", "Payroll and platform", "Payroll and pay stubs, projects and time tracking, a public API, signed webhooks, and an app that installs on your phone.", "Live"],
     ["Part 5", "Books and controls", "Estimates, credit notes, purchase orders, recurring transactions, inventory, multiple currencies, budgets, fixed assets, two-step login and CSV import.", "Live"],
     ["Part 6", "Sending and sharing", "Email invoices, reminders and statements, a private page for each customer, files attached to any document, daily exchange rates and password reset.", "Live"],
+    ["Part 7", "Selling and inventory", "Your own sales channels, product details and shelf locations, mark as sold with fees and profit, CSV import, channel cards on the dashboard and selling reports.", "Live"],
   ];
   return (
     <section id="roadmap" className="scroll-mt-20 py-28">
       <div className="mx-auto max-w-[1200px] px-6">
         <Reveal className="max-w-[680px]">
           <Eyebrow>Roadmap</Eyebrow>
-          <h2 className="mt-3 font-serif text-[36px] font-black leading-[1.12] tracking-[-0.015em] sm:text-[48px]">Built in the open, in six parts.</h2>
+          <h2 className="mt-3 font-serif text-[36px] font-black leading-[1.12] tracking-[-0.015em] sm:text-[48px]">Built in the open, in seven parts.</h2>
         </Reveal>
         <div className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {parts.map(([p, t, b, s], i) => (

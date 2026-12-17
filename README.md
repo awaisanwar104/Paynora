@@ -130,6 +130,26 @@ Not in this part:
 - Emails are plain, with no PDF attached; the customer link has the printable invoice.
 - Attachments are stored in the database, like receipts, which suits small files but not large archives.
 
+## Status: Part 7 (selling and inventory)
+
+| Area | What works |
+|---|---|
+| Sales channels | Inventory → Sales channels: add the places you sell (eBay, Facebook, Amazon, a shop, a car boot…) with a colour, a usual fee (percent plus a fixed amount) and where the money goes: a bank account, or an "Owed by <channel>" account while the platform holds it. Reorder, hide, or delete a channel that was never sold on. Each channel becomes a tick box on every item and a card on the dashboard |
+| Item details | Name, nicknames (search words), SKU, barcode, category, brand, condition, cost, retail price, sale price, lowest price, location (shelf or bin), supplier, purchase date, notes, reorder point, a reservation, and photos. One-of-a-kind items and items with a quantity both work: quantity defaults to 1. Opening stock is booked against Opening balance equity, or as paid from a bank, cash or card account |
+| Inventory page | Cards for items and units, stock value at cost and at asking price (with expected profit), listed vs not listed, sold this month vs last month, and low stock. Alerts for not listed, slow movers (60+ days), missing photo/price/location, sold below the lowest price, and reserved. One search box covers every text field. Filters by status and channel, and bulk actions on ticked items (list, unlist, set price, move location, archive, restore) |
+| Mark as sold | Channel, date and time, quantity, sold price, fees (blank uses the channel's fee on price plus shipping), shipping charged and paid, where the money went, buyer, order number and note. It posts the entry (sales, shipping income, selling fees, shipping costs, cost of goods) and shows the profit. Selling under the lowest price warns. Undo reverses the entry and puts the stock back |
+| Sold tab | Every sale with filters (channel, dates, below lowest price, undone), totals, and CSV export |
+| Removing | Archive (keeps history), write off (lost, damaged, donated… posted as a loss), or delete an item that was never sold or used on a document |
+| CSV | Import with column matching, every row checked first, skip or update existing items (matched by SKU, then name), opening stock or paid from an account, and new channels added from the file. Download an example, and export in the same columns |
+| Dashboard | A card per channel: sales, items sold, profit after fees and shipping, fees, listed now, average days to sell, a 30-day trend and the change vs the period before. Date range picker, a channel comparison chart, the best channel, and money still owed by platforms. Hide, show and reorder the cards |
+| Reports | Inventory → Reports: profit by channel (with fee percentage), sales by category, aged stock and slow movers, time to sell, and stock by location |
+
+Not in this part:
+
+- No marketplace connections: listings and sales are entered here, not pulled from eBay or Amazon.
+- Mark as sold doesn't charge sales tax; use an invoice or sales receipt for a taxable sale.
+- Hidden dashboard cards are remembered per browser.
+
 ## Run it locally
 
 Requirements: Node 20+, PostgreSQL 14+.
@@ -172,6 +192,7 @@ BASE_URL=http://localhost:3000 node e2e/banking.cjs  # Part 3: import, review, r
 BASE_URL=http://localhost:3000 node e2e/platform.cjs
 BASE_URL=http://localhost:3000 node e2e/part5.cjs  # Part 5: documents, stock, FX, recurring, budgets, assets, 2FA, import
 BASE_URL=http://localhost:3000 node e2e/part6.cjs  # Part 6: email log, customer link, attachments, reset links, daily rates
+BASE_URL=http://localhost:3000 node e2e/part7.cjs  # Part 7: channels, items, mark as sold, undo, CSV, dashboard cards, reports
 ```
 
 ## Project layout
