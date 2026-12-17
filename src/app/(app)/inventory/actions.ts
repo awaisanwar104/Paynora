@@ -10,7 +10,7 @@ import { amountOf, quantityOf } from "@/lib/documents/forms";
 import { keepValues } from "@/lib/keep-values";
 import {
   addStock, bulkUpdate, createSellerItem, deleteChannel, deleteItem, markSold, moveChannel, parsePercent, saveChannel, setArchived,
-  setListings, undoSale, updateSellerItem, writeOff, type BulkAction, type SellerDetails,
+  saleTotal, setListings, undoSale, updateSellerItem, writeOff, type BulkAction, type SellerDetails,
 } from "@/lib/inventory/selling";
 import { previewInventoryImport, runInventoryImport, type InvRow } from "@/lib/inventory/import";
 
@@ -113,9 +113,15 @@ export async function sellAction(_: FormState, f: FormData): Promise<FormState> 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) throw new LedgerError("Enter when it sold.");
     const soldAt = new Date(`${date}T${time}:00Z`);
     if (Number.isNaN(soldAt.getTime())) throw new LedgerError("Enter when it sold.");
+    const quantity = quantityOf(str(f, "quantity") || "1", "Quantity");
+    if (quantity <= 0n) throw new LedgerError("Enter how many sold.");
+    if (!str(f, "unitPrice")) throw new LedgerError("Enter the price each.");
+    const unitPrice = amountOf(str(f, "unitPrice"), cur, "Price each");
+    if (unitPrice < 0n) throw new LedgerError("The price can't be negative.");
     const r = await markSold(ctx.company.id, ctx.actor, {
-      itemId: id, channelId: str(f, "channelId"), soldAt, quantity: quantityOf(str(f, "quantity") || "1", "Quantity"),
-      price: amountOf(str(f, "price"), cur, "Sold price"),
+      itemId: id, channelId: str(f, "channelId"), soldAt, quantity,
+      // The total is worked out here from price each × quantity, never taken from the browser.
+      price: saleTotal(unitPrice, quantity),
       shippingCharged: str(f, "shippingCharged") ? amountOf(str(f, "shippingCharged"), cur, "Shipping charged") : 0n,
       fees: str(f, "fees") ? amountOf(str(f, "fees"), cur, "Fees") : null,
       shippingCost: str(f, "shippingCost") ? amountOf(str(f, "shippingCost"), cur, "Shipping paid") : 0n,

@@ -65,7 +65,7 @@ export default async function ItemPage({ params, searchParams }: {
       {sp.created && <p role="status" className="pn-alert pn-alert-success mb-6">Item added. You can add photos below.</p>}
       {justSold && (
         <p role="status" className="pn-alert pn-alert-success mb-6" data-testid="sold-banner">
-          Sold on {justSold.channel.name} for <Money minor={justSold.price} currency={cur} />. Profit after fees and shipping: <strong><Money minor={saleProfit(justSold)} currency={cur} /></strong>.
+          Sold {formatQuantity(justSold.quantity)} on {justSold.channel.name} for <Money minor={justSold.price} currency={cur} />{justSold.quantity !== 1000n && <> (<Money minor={(justSold.price * 1000n) / justSold.quantity} currency={cur} /> each)</>}. Profit after fees and shipping: <strong><Money minor={saleProfit(justSold)} currency={cur} /></strong>.
         </p>
       )}
       {sp.below && <p role="alert" className="pn-alert pn-alert-error mb-6">That&apos;s below your lowest price of {fmt(item.minPrice)}.</p>}
@@ -85,7 +85,7 @@ export default async function ItemPage({ params, searchParams }: {
           <h2 id="sell-h" className="mb-4 text-[18px] font-semibold">Mark as sold</h2>
           <SellForm
             action={sellAction} itemId={item.id} currency={cur} minorDigits={minorDigits(cur)} today={today}
-            defaultPrice={item.salesPrice != null ? formatAmount(item.salesPrice, cur).replace(/,/g, "") : ""} maxQty={formatQuantity(item.qtyOnHand)}
+            defaultPrice={item.salesPrice != null ? formatAmount(item.salesPrice, cur).replace(/,/g, "") : ""} stockMilli={String(item.qtyOnHand)} stockValue={String(item.stockValue)} minPrice={item.minPrice != null ? String(item.minPrice) : null}
             channels={active.map((c) => ({ id: c.id, name: c.name, feeBasisPoints: c.feeBasisPoints, feeFixed: String(c.feeFixed), depositAccountId: c.depositAccountId }))}
             deposits={deposits.map((d) => ({ id: d.id, label: `${d.code} ${d.name}` }))}
           />

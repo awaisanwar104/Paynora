@@ -109,6 +109,7 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
   await page.fill('#s-price', '80'); await page.fill('#s-shipc', '10'); await page.fill('#s-shipp', '8');
   await page.fill('#s-buyer', 'sneakerhead22'); await page.fill('#s-order', '12-34567');
   must((await page.getAttribute('#s-fees', 'placeholder')) === '12.23', 'fee hint');
+  must((await page.textContent('[data-testid="sale-profit"]')) === '44.77', 'profit preview matches what gets recorded');
   await page.click('button:has-text("Mark as sold")');
   await page.waitForSelector('[data-testid="sold-banner"]');
   // Fee: (80 + 10 shipping) × 13.25% = 11.925 → 11.93, + 0.30 = 12.23 (shown as the hint before saving).
@@ -139,6 +140,13 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
   await page.goto(B + '/inventory?q=lego');
   await page.click('tr:has-text("Lego Castle") a:has-text("Mark as sold")'); await page.waitForURL(/inventory\/c[^#]+#sell$/);
   await pick('#s-channel', 'eBay');
+  // Quantity drives the total: 2 × 350.00 = 700.00, and the cost of 2 at 200.00.
+  await page.fill('#s-qty', '2');
+  must((await page.textContent('[data-testid="sale-total"]')) === '700.00', 'total follows quantity');
+  await page.fill('#s-qty', '5');
+  await expectText(page, 'Only 3 in stock');
+  await page.fill('#s-qty', '1');
+  must((await page.textContent('[data-testid="sale-total"]')) === '350.00', 'total back to one');
   await page.click('button:has-text("Mark as sold")');
   await page.waitForSelector('[data-testid="sold-banner"]');
 
