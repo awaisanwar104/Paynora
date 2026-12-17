@@ -21,6 +21,12 @@ export function channelFee(ch: { feeBasisPoints: number; feeFixed: bigint }, pri
   return (price * BigInt(ch.feeBasisPoints) + 5000n) / 10000n + ch.feeFixed;
 }
 
+/** Total for a sale: price each × quantity (thousandths), rounded half up to the smallest unit. */
+export function saleTotal(unitPrice: bigint, quantity: bigint): bigint {
+  if (unitPrice < 0n || quantity <= 0n) return 0n;
+  return (unitPrice * quantity + ONE / 2n) / ONE;
+}
+
 /** "13.25" → 1325 basis points. */
 export function parsePercent(s: string): number {
   const t = s.trim().replace(/%$/, "");
@@ -368,6 +374,7 @@ export async function markSold(companyId: string, actor: Actor, input: SaleInput
     const home = (await tx.company.findUniqueOrThrow({ where: { id: companyId } })).currency;
     const item = await tx.item.findFirst({ where: { id: input.itemId, companyId } });
     if (!item || item.type !== "INVENTORY") throw new LedgerError("Choose an item whose stock is tracked.");
+    if (!item.isActive) throw new LedgerError(`${item.name} is archived. Restore it before selling it.`);
     const ch = await tx.salesChannel.findFirst({ where: { id: input.channelId, companyId } });
     if (!ch) throw new LedgerError("Choose where it sold.");
     if (input.quantity <= 0n) throw new LedgerError("Enter how many sold.");

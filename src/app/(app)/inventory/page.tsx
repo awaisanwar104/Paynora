@@ -117,7 +117,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
               <thead>
                 <tr>
                   {canPost && <th className="w-8"><SelectAll /></th>}
-                  <th>Item</th><th>Status</th><th>Location</th><th>Listed on</th><th className="pn-num">Qty</th><th className="pn-num">Cost</th><th className="pn-num">Price</th><th className="pn-num">Days</th>
+                  <th>Item</th><th>Status</th><th>Location</th><th>Listed on</th><th className="pn-num">Qty</th><th className="pn-num">Cost</th><th className="pn-num">Price</th><th className="pn-num">Days</th><th><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -131,11 +131,13 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                       {canPost && <td><input type="checkbox" name="ids" value={i.id} form="bulk" aria-label={`Select ${i.name}`} /></td>}
                       <td>
                         <div className="flex items-center gap-3">
-                          {photo
-                            ? <img src={`/api/attachments/${photo}`} alt="" className="size-10 shrink-0 rounded-md border border-line object-cover" loading="lazy" />
-                            : <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-md border border-dashed border-line text-[11px] text-muted">No photo</span>}
+                          <Link href={`/inventory/${i.id}`} tabIndex={-1} aria-hidden className="shrink-0">
+                            {photo
+                              ? <img src={`/api/attachments/${photo}`} alt="" className="size-10 rounded-md border border-line object-cover" loading="lazy" />
+                              : <span className="grid size-10 place-items-center rounded-md border border-dashed border-line text-center text-[10px] leading-tight text-muted">No photo</span>}
+                          </Link>
                           <div className="min-w-0">
-                            <Link href={`/inventory/${i.id}`} className="font-medium hover:text-brand-text">{i.name}</Link>
+                            <Link href={`/inventory/${i.id}`} className="font-medium text-brand-text underline-offset-2 hover:underline">{i.name}</Link>
                             <div className="truncate text-[12px] text-muted">{[i.sku, i.nicknames].filter(Boolean).join(" · ")}</div>
                           </div>
                         </div>
@@ -151,6 +153,14 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                       <td className="pn-num text-muted">{unit != null ? formatAmount(unit, cur, { symbol: true }) : ""}</td>
                       <td className="pn-num">{i.salesPrice != null ? <Money minor={i.salesPrice} currency={cur} /> : <span className="text-warning">No price</span>}</td>
                       <td className={`pn-num ${days >= sum.slowDays && i.qtyOnHand > 0n ? "text-warning" : "text-muted"}`}>{days}</td>
+                      <td className="text-right">
+                        <span className="inline-flex gap-1.5 whitespace-nowrap">
+                          {canPost && i.isActive && i.qtyOnHand > 0n && channels.length > 0 && (
+                            <Link href={`/inventory/${i.id}#sell`} className="pn-btn pn-btn-primary pn-btn-sm" aria-label={`Mark ${i.name} as sold`}>Mark as sold</Link>
+                          )}
+                          <Link href={`/inventory/${i.id}${canPost ? "#details" : ""}`} className="pn-btn pn-btn-secondary pn-btn-sm" aria-label={`${canPost ? "Edit details of" : "Open"} ${i.name}`}>{canPost ? "Edit details" : "Open"}</Link>
+                        </span>
+                      </td>
                     </tr>
                   );
                 })}
