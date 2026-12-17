@@ -17,6 +17,7 @@ const KINDS = {
   expense: { find: (companyId: string, id: string) => db.expense.findFirst({ where: { id, companyId }, select: { id: true } }).then((x) => x && "expense"), href: (id: string) => `/expenses/spend/${id}` },
   po: { find: (companyId: string, id: string) => db.purchaseOrder.findFirst({ where: { id, companyId }, select: { number: true } }).then((x) => x && `purchase order ${x.number}`), href: (id: string) => `/expenses/purchase-orders/${id}` },
   "vendor-credit": { find: (companyId: string, id: string) => db.vendorCredit.findFirst({ where: { id, companyId }, select: { id: true } }).then((x) => x && "vendor credit"), href: (id: string) => `/expenses/credits/${id}` },
+  item: { find: (companyId: string, id: string) => db.item.findFirst({ where: { id, companyId }, select: { name: true } }).then((x) => x && x.name), href: (id: string) => `/inventory/${id}` },
   journal: { find: (companyId: string, id: string) => db.journalEntry.findFirst({ where: { id, companyId }, select: { number: true } }).then((x) => x && `journal entry #${x.number}`), href: (id: string) => `/journal/${id}` },
 } as const;
 

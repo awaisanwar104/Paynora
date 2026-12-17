@@ -7,10 +7,11 @@ import { formatAmount } from "@/lib/money";
 import { Money, PageHeader } from "@/components/page-header";
 import { lowStock } from "@/lib/inventory/service";
 import { formatQuantity } from "@/lib/documents/calc";
+import { ChannelSection } from "./channel-section";
 
 export const metadata = { title: "Dashboard" };
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ welcome?: string; denied?: string }> }) {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ welcome?: string; denied?: string; period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   const ctx = await requireCompany();
   const { company } = ctx;
@@ -62,7 +63,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <section className="pn-card mb-6 border-l-4 border-warning p-5" aria-label="Needs attention">
           {low.length > 0 && (
             <p><strong>Low stock:</strong>{" "}
-              {low.slice(0, 6).map((i, n) => <span key={i.id}>{n > 0 && ", "}<Link href={`/sales/items/${i.id}`} className="text-brand-text hover:underline">{i.name}</Link> ({formatQuantity(i.qtyOnHand)} left)</span>)}
+              {low.slice(0, 6).map((i, n) => <span key={i.id}>{n > 0 && ", "}<Link href={`/inventory/${i.id}`} className="text-brand-text hover:underline">{i.name}</Link> ({formatQuantity(i.qtyOnHand)} left)</span>)}
               {low.length > 6 && ` and ${low.length - 6} more`}.{" "}
               {ctx.can("ledger.post") && <Link href="/expenses/purchase-orders/new" className="text-brand-text hover:underline">Order more</Link>}
             </p>
@@ -76,6 +77,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Stat label="This month" value={<Money minor={mtd.netIncome} currency={cur} />} note={`Expenses ${formatAmount(mtd.totalExpenses, cur, { symbol: true })}`} />
         <Stat label="Owed to you / by you" value={<span className="tabular-nums">{formatAmount(receivable, cur, { symbol: true })}</span>} note={<>Payables {formatAmount(payable, cur, { symbol: true })} · <Link href="/reports/ar-aging" className="text-brand-text hover:underline">Aging</Link></>} />
       </div>
+
+      <ChannelSection companyId={company.id} currency={cur} canPost={ctx.can("ledger.post")} period={sp.period} from={sp.from} to={sp.to} />
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <section className="pn-card p-6">

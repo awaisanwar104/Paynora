@@ -10,6 +10,7 @@ export const NAV: NavItem[] = [
   { href: "/banking", label: "Banking" },
   { href: "/sales", label: "Sales" },
   { href: "/expenses", label: "Expenses" },
+  { href: "/inventory", label: "Inventory" },
   { href: "/projects", label: "Projects" },
   { href: "/time", label: "Time" },
   { href: "/payroll", label: "Payroll" },

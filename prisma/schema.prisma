@@ -77,6 +77,8 @@ model Company {
   createdAt            DateTime                  @default(now())
   emails               EmailMessage[]
   attachments          Attachment[]
+  salesChannels        SalesChannel[]
+  channelSales         ChannelSale[]
   memberships          Membership[]
   invites              Invite[]
   accounts             Account[]
@@ -156,56 +158,58 @@ enum AccountType {
 }
 
 model Account {
-  id                String                    @id @default(cuid())
-  companyId         String
-  code              String
-  name              String
-  type              AccountType
-  detailType        String // e.g. "Bank", "Accounts receivable", "Cost of sales"
-  description       String?
-  parentId          String?
-  isActive          Boolean                   @default(true)
-  isSystem          Boolean                   @default(false) // e.g. Retained earnings; cannot be deleted
-  createdAt         DateTime                  @default(now())
-  company           Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  parent            Account?                  @relation("SubAccounts", fields: [parentId], references: [id])
-  children          Account[]                 @relation("SubAccounts")
-  lines             JournalLine[]
-  itemsIncome       Item[]                    @relation("ItemIncome")
-  itemsExpense      Item[]                    @relation("ItemExpense")
-  taxRates          TaxRate[]
-  invoiceLines      InvoiceLine[]
-  billLines         BillLine[]
-  expenseLines      ExpenseLine[]
-  depositsTo        Payment[]
-  paidFromBills     BillPayment[]
-  paidFromExp       Expense[]
-  bankTxns          BankTransaction[]         @relation("BankTxnAccount")
-  categorized       BankTransaction[]         @relation("BankTxnCategory")
-  bankImports       BankImport[]
-  rulesFor          BankRule[]                @relation("RuleBank")
-  rulesCategory     BankRule[]                @relation("RuleCategory")
-  reconciliations   Reconciliation[]
-  payrollWages      PayrollSettings[]         @relation("PayrollWages")
-  payrollEmpTax     PayrollSettings[]         @relation("PayrollEmployerTax")
-  payrollLiab       PayrollSettings[]         @relation("PayrollLiability")
-  payrollFrom       PayrollSettings[]         @relation("PayrollPayFrom")
-  payRuns           PayRun[]
-  liabilityPays     PayrollLiabilityPayment[]
-  itemsAsset        Item[]                    @relation("ItemAsset")
-  budgetLines       BudgetLine[]
-  estimateLines     EstimateLine[]
-  receiptLines      SalesReceiptLine[]
-  receiptDeposits   SalesReceipt[]
-  creditLines       CreditNoteLine[]
-  refundsFrom       CustomerRefund[]
-  poLines           PurchaseOrderLine[]
-  vendorCreditLines VendorCreditLine[]
-  vendorRefundsTo   VendorRefund[]
-  adjustOffsets     InventoryAdjustment[]
-  assetsCost        FixedAsset[]              @relation("AssetCost")
-  assetsAccum       FixedAsset[]              @relation("AssetAccum")
-  assetsExpense     FixedAsset[]              @relation("AssetExpense")
+  id                  String                    @id @default(cuid())
+  companyId           String
+  code                String
+  name                String
+  type                AccountType
+  detailType          String // e.g. "Bank", "Accounts receivable", "Cost of sales"
+  description         String?
+  parentId            String?
+  isActive            Boolean                   @default(true)
+  isSystem            Boolean                   @default(false) // e.g. Retained earnings; cannot be deleted
+  createdAt           DateTime                  @default(now())
+  company             Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  parent              Account?                  @relation("SubAccounts", fields: [parentId], references: [id])
+  children            Account[]                 @relation("SubAccounts")
+  lines               JournalLine[]
+  itemsIncome         Item[]                    @relation("ItemIncome")
+  itemsExpense        Item[]                    @relation("ItemExpense")
+  taxRates            TaxRate[]
+  invoiceLines        InvoiceLine[]
+  billLines           BillLine[]
+  expenseLines        ExpenseLine[]
+  depositsTo          Payment[]
+  paidFromBills       BillPayment[]
+  paidFromExp         Expense[]
+  bankTxns            BankTransaction[]         @relation("BankTxnAccount")
+  categorized         BankTransaction[]         @relation("BankTxnCategory")
+  bankImports         BankImport[]
+  rulesFor            BankRule[]                @relation("RuleBank")
+  rulesCategory       BankRule[]                @relation("RuleCategory")
+  reconciliations     Reconciliation[]
+  payrollWages        PayrollSettings[]         @relation("PayrollWages")
+  payrollEmpTax       PayrollSettings[]         @relation("PayrollEmployerTax")
+  payrollLiab         PayrollSettings[]         @relation("PayrollLiability")
+  payrollFrom         PayrollSettings[]         @relation("PayrollPayFrom")
+  payRuns             PayRun[]
+  liabilityPays       PayrollLiabilityPayment[]
+  itemsAsset          Item[]                    @relation("ItemAsset")
+  channelDeposits     SalesChannel[]            @relation("ChannelDeposit")
+  channelSaleDeposits ChannelSale[]             @relation("ChannelSaleDeposit")
+  budgetLines         BudgetLine[]
+  estimateLines       EstimateLine[]
+  receiptLines        SalesReceiptLine[]
+  receiptDeposits     SalesReceipt[]
+  creditLines         CreditNoteLine[]
+  refundsFrom         CustomerRefund[]
+  poLines             PurchaseOrderLine[]
+  vendorCreditLines   VendorCreditLine[]
+  vendorRefundsTo     VendorRefund[]
+  adjustOffsets       InventoryAdjustment[]
+  assetsCost          FixedAsset[]              @relation("AssetCost")
+  assetsAccum         FixedAsset[]              @relation("AssetAccum")
+  assetsExpense       FixedAsset[]              @relation("AssetExpense")
 
   @@unique([companyId, code])
   @@index([companyId, type])
@@ -360,8 +364,24 @@ model Item {
   qtyOnHand         BigInt                @default(0)
   stockValue        BigInt                @default(0)
   reorderPoint      BigInt? // thousandths
+  // Seller details (Part 7)
+  nicknames         String? // extra search words, comma separated
+  barcode           String?
+  category          String?
+  brand             String?
+  condition         String? // NEW | LIKE_NEW | USED | PARTS
+  retailPrice       BigInt? // usual full price, for reference
+  minPrice          BigInt? // lowest price you'll accept
+  location          String? // shelf, bin or room
+  supplierName      String?
+  purchaseDate      DateTime?             @db.Date
+  notes             String?
+  reservedFor       String?
+  reservedUntil     DateTime?             @db.Date
   createdAt         DateTime              @default(now())
   company           Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  listings          ItemListing[]
+  channelSales      ChannelSale[]
   incomeAccount     Account               @relation("ItemIncome", fields: [incomeAccountId], references: [id])
   expenseAccount    Account?              @relation("ItemExpense", fields: [expenseAccountId], references: [id])
   assetAccount      Account?              @relation("ItemAsset", fields: [assetAccountId], references: [id])
@@ -1756,4 +1776,71 @@ model Attachment {
   company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([companyId, entityType, entityId])
+}
+
+// ---------------------------------------------------------------- selling channels (Part 7)
+
+/// Where the company sells: eBay, Facebook Marketplace, a shop counter… defined by the company itself.
+model SalesChannel {
+  id               String        @id @default(cuid())
+  companyId        String
+  name             String
+  color            String        @default("#3B3FD8")
+  position         Int           @default(0)
+  isActive         Boolean       @default(true)
+  feeBasisPoints   Int           @default(0) // 1325 = 13.25% of the sale
+  feeFixed         BigInt        @default(0) // minor units per sale
+  depositAccountId String? // where the money lands: a bank, cash, or "Owed by <channel>" account
+  createdAt        DateTime      @default(now())
+  company          Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  depositAccount   Account?      @relation("ChannelDeposit", fields: [depositAccountId], references: [id])
+  listings         ItemListing[]
+  sales            ChannelSale[]
+
+  @@unique([companyId, name])
+}
+
+/// An item listed on a channel (a tick box on the product).
+model ItemListing {
+  id        String       @id @default(cuid())
+  itemId    String
+  channelId String
+  url       String?
+  listedAt  DateTime     @default(now())
+  item      Item         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  channel   SalesChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, channelId])
+  @@index([channelId])
+}
+
+/// One sale recorded with "Mark as sold". Posts a single journal entry.
+model ChannelSale {
+  id               String       @id @default(cuid())
+  companyId        String
+  itemId           String
+  channelId        String
+  soldAt           DateTime
+  quantity         BigInt // thousandths
+  price            BigInt // total sold price, minor units
+  shippingCharged  BigInt       @default(0)
+  fees             BigInt       @default(0)
+  shippingCost     BigInt       @default(0)
+  cost             BigInt       @default(0) // cost of the goods sold
+  buyer            String?
+  orderNumber      String?
+  note             String?
+  depositAccountId String
+  status           DocStatus    @default(POSTED)
+  journalEntryId   String       @unique
+  createdById      String
+  createdAt        DateTime     @default(now())
+  company          Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  item             Item         @relation(fields: [itemId], references: [id])
+  channel          SalesChannel @relation(fields: [channelId], references: [id])
+  depositAccount   Account      @relation("ChannelSaleDeposit", fields: [depositAccountId], references: [id])
+
+  @@index([companyId, soldAt])
+  @@index([channelId, soldAt])
+  @@index([itemId])
 }
