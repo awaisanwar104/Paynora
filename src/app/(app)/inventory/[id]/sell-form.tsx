@@ -42,6 +42,8 @@ export function SellForm({
   const [ch, setCh] = useState(v("channelId", channels[0]?.id ?? ""));
   const [qty, setQty] = useState(v("quantity", "1"));
   const [each, setEach] = useState(v("unitPrice", defaultPrice));
+  const [mode, setMode] = useState<"each" | "total">(v("priceMode") === "total" ? "total" : "each");
+  const [lot, setLot] = useState(v("totalPrice"));
   const [shipIn, setShipIn] = useState(v("shippingCharged"));
   const [shipOut, setShipOut] = useState(v("shippingCost"));
   const [feeTyped, setFeeTyped] = useState(v("fees"));
@@ -49,16 +51,19 @@ export function SellForm({
   if (channels.length === 0) return <p className="text-[14px] text-muted">Add a sales channel first, under Sales channels.</p>;
 
   const d = minorDigits;
-  const q = toMilli(qty), e = toMinor(each, d), si = toMinor(shipIn, d), so = toMinor(shipOut, d), ft = feeTyped.trim() ? toMinor(feeTyped, d) : undefined;
+  const q = toMilli(qty), typedEach = toMinor(each, d), typedLot = lot.trim() ? toMinor(lot, d) : null, si = toMinor(shipIn, d), so = toMinor(shipOut, d), ft = feeTyped.trim() ? toMinor(feeTyped, d) : undefined;
   const stock = BigInt(stockMilli);
   const problems: string[] = [];
   if (q == null || q <= 0n) problems.push("Enter how many sold (more than 0, up to 3 decimals).");
   else if (q > stock) problems.push(`Only ${show(stock, 3).replace(/\.?0+$/, "")} in stock.`);
-  if (e == null) problems.push(`Enter the price each as a number with up to ${d} decimals.`);
+  if (mode === "each" && typedEach == null) problems.push(`Enter the price each as a number with up to ${d} decimals.`);
+  if (mode === "total" && typedLot == null) problems.push(`Enter the price for all of them as a number with up to ${d} decimals.`);
   if (si == null || so == null) problems.push("Shipping must be a number, or left blank.");
   if (ft === null) problems.push("Fees must be a number, or left blank for the usual fee.");
   // Same rounding as the server: half up, on whole units.
-  const total = q != null && q > 0n && e != null ? (e * q + 500n) / 1000n : null;
+  const total = q == null || q <= 0n ? null : mode === "total" ? typedLot : typedEach != null ? (typedEach * q + 500n) / 1000n : null;
+  // Price per unit, for the lowest-price check and the "each" hint on a bundle.
+  const e = total != null && q != null && q > 0n ? (total * 1000n) / q : null;
   const base = total != null && si != null ? total + si : null;
   const autoFee = c && base != null && base > 0n ? (base * BigInt(c.feeBasisPoints) + 5000n) / 10000n + BigInt(c.feeFixed) : 0n;
   const fee = ft === undefined ? autoFee : ft;
@@ -84,8 +89,20 @@ export function SellForm({
       </div>
       <div className="grid gap-4 sm:grid-cols-4">
         <div><label className="pn-label" htmlFor="s-qty">Quantity</label><input className="pn-input" id="s-qty" name="quantity" inputMode="decimal" value={qty} onChange={(x) => setQty(x.target.value)} /><p className="mt-1 text-[12px] text-muted">{show(stock, 3).replace(/\.?0+$/, "")} in stock</p></div>
-        <div><label className="pn-label" htmlFor="s-price">Price each ({currency})</label><input className="pn-input" id="s-price" name="unitPrice" inputMode="decimal" required value={each} onChange={(x) => setEach(x.target.value)} />
-          {below ? <p className="mt-1 text-[12px] text-danger">Below your lowest price of {show(BigInt(minPrice!), d)}</p> : <p className="mt-1 text-[12px] text-muted">For one unit</p>}
+        <div>
+          <input type="hidden" name="priceMode" value={mode} />
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <label className="pn-label mb-0" htmlFor={mode === "each" ? "s-price" : "s-lot"}>{mode === "each" ? "Price each" : "Price for all"} ({currency})</label>
+            <span className="inline-flex overflow-hidden rounded-md border border-line text-[11px]" role="group" aria-label="How the price is given">
+              <button type="button" onClick={() => setMode("each")} aria-pressed={mode === "each"} className={`px-2 py-0.5 ${mode === "each" ? "bg-brand text-white" : "hover:bg-sunken"}`}>Each</button>
+              <button type="button" onClick={() => setMode("total")} aria-pressed={mode === "total"} className={`px-2 py-0.5 ${mode === "total" ? "bg-brand text-white" : "hover:bg-sunken"}`} data-testid="bundle-toggle">Bundle</button>
+            </span>
+          </div>
+          {mode === "each"
+            ? <input className="pn-input" id="s-price" name="unitPrice" inputMode="decimal" required value={each} onChange={(x) => setEach(x.target.value)} />
+            : <input className="pn-input" id="s-lot" name="totalPrice" inputMode="decimal" required value={lot} onChange={(x) => setLot(x.target.value)} placeholder={total == null && typedEach != null && q != null ? show((typedEach * q + 500n) / 1000n, d) : ""} />}
+          {below ? <p className="mt-1 text-[12px] text-danger">Below your lowest price of {show(BigInt(minPrice!), d)} each</p>
+            : <p className="mt-1 text-[12px] text-muted">{mode === "each" ? "For one unit" : e != null ? `One price for the lot · works out at ${show(e, d)} each` : "One price for the lot (a bundle deal)"}</p>}
         </div>
         <div><label className="pn-label" htmlFor="s-fees">Fees (total)</label><input className="pn-input" id="s-fees" name="fees" inputMode="decimal" value={feeTyped} onChange={(x) => setFeeTyped(x.target.value)} placeholder={show(autoFee, d)} /><p className="mt-1 text-[12px] text-muted">Blank = {c?.name}&apos;s usual fee on total + shipping</p></div>
         <div><label className="pn-label" htmlFor="s-dep">Money goes to</label>
@@ -104,7 +121,7 @@ export function SellForm({
       <div><label className="pn-label" htmlFor="s-note">Note</label><input className="pn-input" id="s-note" name="note" maxLength={300} defaultValue={v("note")} /></div>
 
       <dl className="grid gap-2 rounded-lg border border-line bg-sunken p-4 text-[14px] sm:grid-cols-5" data-testid="sale-preview" aria-live="polite">
-        <div><dt className="text-[12px] text-muted">Total ({q != null && q > 0n ? show(q, 3).replace(/\.?0+$/, "") : "?"} × price each)</dt><dd className="font-semibold" data-testid="sale-total">{total != null ? show(total, d) : "—"}</dd></div>
+        <div><dt className="text-[12px] text-muted">{mode === "total" ? `Bundle price (${q != null && q > 0n ? show(q, 3).replace(/\.?0+$/, "") : "?"} items)` : `Total (${q != null && q > 0n ? show(q, 3).replace(/\.?0+$/, "") : "?"} × price each)`}</dt><dd className="font-semibold" data-testid="sale-total">{total != null ? show(total, d) : "—"}</dd></div>
         <div><dt className="text-[12px] text-muted">+ Shipping charged</dt><dd>{si != null ? show(si, d) : "—"}</dd></div>
         <div><dt className="text-[12px] text-muted">− Fees − shipping paid</dt><dd>{fee != null && so != null ? show(fee + so, d) : "—"}</dd></div>
         <div><dt className="text-[12px] text-muted">− Cost of goods</dt><dd>{cost != null ? show(cost, d) : "—"}</dd></div>

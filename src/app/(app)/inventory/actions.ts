@@ -115,13 +115,16 @@ export async function sellAction(_: FormState, f: FormData): Promise<FormState> 
     if (Number.isNaN(soldAt.getTime())) throw new LedgerError("Enter when it sold.");
     const quantity = quantityOf(str(f, "quantity") || "1", "Quantity");
     if (quantity <= 0n) throw new LedgerError("Enter how many sold.");
-    if (!str(f, "unitPrice")) throw new LedgerError("Enter the price each.");
-    const unitPrice = amountOf(str(f, "unitPrice"), cur, "Price each");
-    if (unitPrice < 0n) throw new LedgerError("The price can't be negative.");
+    // Either a price for each unit (total = each × quantity), or one price for the whole lot (a bundle deal).
+    const bundle = str(f, "priceMode") === "total";
+    const field = bundle ? "totalPrice" : "unitPrice", label = bundle ? "Price for all" : "Price each";
+    if (!str(f, field)) throw new LedgerError(`Enter the ${label.toLowerCase()}.`);
+    const entered = amountOf(str(f, field), cur, label);
+    if (entered < 0n) throw new LedgerError("The price can't be negative.");
     const r = await markSold(ctx.company.id, ctx.actor, {
       itemId: id, channelId: str(f, "channelId"), soldAt, quantity,
-      // The total is worked out here from price each × quantity, never taken from the browser.
-      price: saleTotal(unitPrice, quantity),
+      // The total is worked out here from price each × quantity, or is the bundle price as typed.
+      price: bundle ? entered : saleTotal(entered, quantity),
       shippingCharged: str(f, "shippingCharged") ? amountOf(str(f, "shippingCharged"), cur, "Shipping charged") : 0n,
       fees: str(f, "fees") ? amountOf(str(f, "fees"), cur, "Fees") : null,
       shippingCost: str(f, "shippingCost") ? amountOf(str(f, "shippingCost"), cur, "Shipping paid") : 0n,

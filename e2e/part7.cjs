@@ -145,17 +145,24 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
   must((await page.textContent('[data-testid="sale-total"]')) === '700.00', 'total follows quantity');
   await page.fill('#s-qty', '5');
   await expectText(page, 'Only 3 in stock');
-  await page.fill('#s-qty', '1');
-  must((await page.textContent('[data-testid="sale-total"]')) === '350.00', 'total back to one');
+  // A bundle: 2 sets for one price of 650.00 (325.00 each), instead of 2 × 350.00.
+  await page.fill('#s-qty', '2');
+  await page.click('[data-testid="bundle-toggle"]');
+  await page.fill('#s-lot', '650');
+  must((await page.textContent('[data-testid="sale-total"]')) === '650.00', 'bundle total');
+  await expectText(page, 'works out at 325.00 each');
+  // Fee: 650 × 13.25% = 86.125 → 86.13, + 0.30 = 86.43. Cost: 2 × 200.00. Profit: 650 − 86.43 − 400 = 163.57.
+  must((await page.textContent('[data-testid="sale-profit"]')) === '163.57', 'bundle profit');
   await page.click('button:has-text("Mark as sold")');
   await page.waitForSelector('[data-testid="sold-banner"]');
+  must((await page.textContent('[data-testid="sold-banner"]')).includes('Sold 2 on eBay for $650.00 ($325.00 each)') && (await page.textContent('[data-testid="sold-banner"]')).includes('163.57'), 'bundle recorded');
 
   // ---------------------------------------------------------------- dashboard channel cards
   await page.goto(B + '/dashboard');
   await page.waitForSelector('[data-testid="channel-cards"]');
   const ch = await page.textContent('[data-testid="channel-cards"]');
   must(ch.includes('eBay') && ch.includes('Facebook'), 'channel cards');
-  must(ch.includes('350.00') && ch.includes('50.00'), 'card totals: ' + ch);
+  must(ch.includes('650.00') && ch.includes('50.00'), 'card totals: ' + ch);
   must((await page.textContent('[data-testid="owed-card"]')).includes('eBay'), 'owed by eBay');
   must((await page.textContent('[data-testid="best-channel"]')).includes('eBay'), 'best channel');
   await page.waitForSelector('[data-testid="channel-compare"]');
@@ -201,7 +208,7 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
   await page.click('tr:has-text("Lego Castle") a:has-text("Edit details")'); await page.waitForURL(/inventory\/c[^#]+#details$/);
   await page.selectOption('#wo-r', 'Damaged'); await page.fill('#wo-q', '1');
   await page.click('button:has-text("Write off")');
-  await expectText(page, 'Written off');
+  await page.waitForFunction(() => document.querySelector('[data-status]')?.textContent === 'Sold'); // last one written off
   await page.click('button:has-text("Delete")');
   await expectText(page, "can't be deleted");
   await page.click('button:has-text("Archive")');
