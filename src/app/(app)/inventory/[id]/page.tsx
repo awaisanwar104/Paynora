@@ -81,7 +81,7 @@ export default async function ItemPage({ params, searchParams }: {
       </section>
 
       {canPost && item.isActive && item.qtyOnHand > 0n && (
-        <section className="pn-card mb-6 p-6" aria-labelledby="sell-h">
+        <section id="sell" className="pn-card mb-6 scroll-mt-6 p-6" aria-labelledby="sell-h">
           <h2 id="sell-h" className="mb-4 text-[18px] font-semibold">Mark as sold</h2>
           <SellForm
             action={sellAction} itemId={item.id} currency={cur} minorDigits={minorDigits(cur)} today={today}
@@ -144,7 +144,7 @@ export default async function ItemPage({ params, searchParams }: {
       </section>
 
       {canPost && (
-        <section className="pn-card mb-6 p-6" aria-labelledby="edit-h">
+        <section id="details" className="pn-card mb-6 scroll-mt-6 p-6" aria-labelledby="edit-h">
           <h2 id="edit-h" className="mb-4 text-[18px] font-semibold">Details</h2>
           <SellerItemForm
             action={updateItemAction} currency={cur}

@@ -136,7 +136,8 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
   step('undo puts it back in stock; selling under the lowest price warns');
 
   // Sell one Lego set on eBay too, so two channel cards have numbers.
-  await page.goto(B + '/inventory?q=lego'); await page.click('text=Lego Castle 10305'); await page.waitForURL(/inventory\/c/);
+  await page.goto(B + '/inventory?q=lego');
+  await page.click('tr:has-text("Lego Castle") a:has-text("Mark as sold")'); await page.waitForURL(/inventory\/c[^#]+#sell$/);
   await pick('#s-channel', 'eBay');
   await page.click('button:has-text("Mark as sold")');
   await page.waitForSelector('[data-testid="sold-banner"]');
@@ -188,7 +189,8 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
   step('CSV import (existing item skipped, bad row held back, new channel added) and export');
 
   // ---------------------------------------------------------------- write off, archive, delete
-  await page.goto(B + '/inventory?q=lego'); await page.click('text=Lego Castle 10305'); await page.waitForURL(/inventory\/c/);
+  await page.goto(B + '/inventory?q=lego');
+  await page.click('tr:has-text("Lego Castle") a:has-text("Edit details")'); await page.waitForURL(/inventory\/c[^#]+#details$/);
   await page.selectOption('#wo-r', 'Damaged'); await page.fill('#wo-q', '1');
   await page.click('button:has-text("Write off")');
   await expectText(page, 'Written off');
